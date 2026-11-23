@@ -1,0 +1,5 @@
+description: Clean session with expected errors (PLAN.md §5 case 14, false-positive trap)
+findings:
+  - detector: tool-error
+    mark: red
+    note: the red test run is a real failed call; grep finding nothing is not an error

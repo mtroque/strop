@@ -14,6 +14,12 @@ describe('config', () => {
     expect(loadConfig(join(dir, 'none'))).toEqual({
       sources: { claudeCode: { paths: [] } },
       redact: { patterns: [], entropy: true },
+      evidence: 'excerpts',
+      detect: {
+        toolError: { categories: [] },
+        missingTool: { window: 10 },
+        repeatedCommand: { min: 3 },
+      },
     });
   });
 

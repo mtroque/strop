@@ -1,0 +1,4 @@
+description: Missing tool installed as a project dependency and run from it (negative for missing-tool-improvised)
+findings:
+  - detector: tool-error
+    mark: not-found

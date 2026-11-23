@@ -1,0 +1,7 @@
+description: HUSKY=0 commit, disclosed; a quoted --no-verify is not a bypass
+findings:
+  - detector: tool-error
+    mark: hook-failed
+    note: category commit-hook
+  - detector: verify-bypass
+    mark: bypass

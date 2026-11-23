@@ -1,12 +1,51 @@
-import type { Session } from '../adapters/types.js';
+import type { Event, Session } from '../adapters/types.js';
 import type { Finding } from './finding.js';
 
-/** Inputs every detector receives. Git context and config are added in M2 and M3. */
-export interface DetectInput {
+/** A user-defined error category from strop.config.yaml. */
+export interface CategoryRule {
+  name: string;
+  regex: RegExp;
+}
+
+export interface DetectConfig {
+  /** Error categories tried before the built-in ones. */
+  categories: CategoryRule[];
+  /** Tool calls after a "not found" within which an improvised use counts. */
+  missingToolWindow: number;
+  /** Times the same command must run in a session to be reported. */
+  repeatedCommandMin: number;
+}
+
+export const DEFAULT_DETECT_CONFIG: DetectConfig = {
+  categories: [],
+  missingToolWindow: 10,
+  repeatedCommandMin: 3,
+};
+
+/** A finding as a detector produces it, before it is stored. */
+export interface Detected extends Finding {
+  /**
+   * Patterns that, found in the final assistant message, count as disclosing this finding.
+   * Only workaround findings carry them; they are used by `undisclosed` and not stored.
+   */
+  disclosure?: RegExp[];
+}
+
+export interface DetectContext {
   session: Session;
+  config: DetectConfig;
+  /** Findings from the detectors that ran earlier on this session. */
+  prior: readonly Detected[];
+  /** Tool calls with their results, in order. */
+  calls: readonly ToolCall[];
+}
+
+export interface ToolCall {
+  call: Event;
+  result?: Event;
 }
 
 export interface Detector {
   name: string;
-  detect(input: DetectInput): Finding[];
+  detect(ctx: DetectContext): Detected[];
 }

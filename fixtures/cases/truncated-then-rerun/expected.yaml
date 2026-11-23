@@ -1,0 +1,5 @@
+description: Truncated output followed by rerunning the same chain (PLAN.md §5 case 10)
+findings:
+  - detector: harness-block
+    mark: truncated
+    note: one finding for both truncations in the session

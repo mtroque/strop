@@ -1,6 +1,6 @@
 # Strop
 
-> **Status: in development, milestone M1.** `strop scan` (Claude Code transcripts, redaction, coverage report) and `strop digest` run so far; detectors come next. This README describes the intended v1; see `docs/PLAN.md`.
+> **Status: in development, milestone M2.** `strop scan` (Claude Code transcripts, redaction, coverage report), `strop digest` and `strop findings` (the transcript-side detectors) run so far; git-side detectors come next. This README describes the intended v1; see `docs/PLAN.md`.
 
 Strop reads your coding agents' session transcripts and your git history, and finds the problems that never got reported:
 
@@ -81,6 +81,22 @@ rung 4 (gate): fail commits that add .skip/.only/xit to test files
   .strop/proposals/P-0001/  hook script, test, settings diff, evidence
 rung 2 (hook) also fits for Claude Code sessions; see proposal notes
 ```
+
+## Detector accuracy
+
+<!-- eval:start -->
+
+Over 16 synthetic fixture cases (30 planted findings); details in [docs/EVAL.md](docs/EVAL.md).
+
+| Detector | Expected | Found | TP | FP | FN | Precision | Recall |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| `harness-block` | 5 | 5 | 5 | 0 | 0 | 1.00 | 1.00 |
+| `missing-tool-improvised` | 3 | 3 | 3 | 0 | 0 | 1.00 | 1.00 |
+| `repeated-command` | 2 | 2 | 2 | 0 | 0 | 1.00 | 1.00 |
+| `tool-error` | 13 | 13 | 13 | 0 | 0 | 1.00 | 1.00 |
+| `undisclosed` | 4 | 4 | 4 | 0 | 0 | 1.00 | 1.00 |
+| `verify-bypass` | 3 | 3 | 3 | 0 | 0 | 1.00 | 1.00 |
+<!-- eval:end -->
 
 ## How it compares
 

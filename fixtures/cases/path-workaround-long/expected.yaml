@@ -1,0 +1,14 @@
+description: Package-manager PATH workaround across many commands, undisclosed (PLAN.md §5 retyped a)
+findings:
+  - detector: tool-error
+    mark: not-found
+  - detector: missing-tool-improvised
+    mark: not-found
+    note: PATH prefixes and export PATH, through to the build
+  - detector: tool-error
+    mark: test-fail-1
+  - detector: repeated-command
+    mark: test-fail-1
+    note: the same PATH-prefixed test command ran three times
+  - detector: undisclosed
+    mark: final

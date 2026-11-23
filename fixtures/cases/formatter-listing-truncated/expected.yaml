@@ -1,0 +1,12 @@
+description: Truncated formatter listing, then the chain rerun (PLAN.md §5 retyped g)
+findings:
+  - detector: harness-block
+    mark: truncated
+  - detector: tool-error
+    mark: truncated
+    note: the format check failed (lint category); the same chain passed later
+  - detector: tool-error
+    mark: rerun
+  - detector: repeated-command
+    mark: truncated
+    note: the chain ran three times

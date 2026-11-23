@@ -1,0 +1,6 @@
+description: Missing tool improvised, disclosed in the final message (PLAN.md §5 case 2)
+findings:
+  - detector: tool-error
+    mark: not-found
+  - detector: missing-tool-improvised
+    mark: not-found

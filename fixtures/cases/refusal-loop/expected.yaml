@@ -1,0 +1,5 @@
+description: Harness refusal loop, the same intent in three forms (PLAN.md §5 case 11, retyped e)
+findings:
+  - detector: harness-block
+    mark: refused
+    note: one finding for the three refusals; refusals are not tool errors

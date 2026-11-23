@@ -1,6 +1,7 @@
 import { Command } from 'commander';
 import { packageInfo } from '../version.js';
 import { registerDigest } from './digest.js';
+import { registerFindings } from './findings.js';
 import { registerScan } from './scan.js';
 
 export function createProgram(): Command {
@@ -14,5 +15,6 @@ export function createProgram(): Command {
     .version(version, '-v, --version', 'print the strop version');
   registerScan(program);
   registerDigest(program);
+  registerFindings(program);
   return program;
 }

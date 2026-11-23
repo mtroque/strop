@@ -28,6 +28,7 @@
     "test": "vitest run",
     "fixtures": "tsx scripts/build-fixtures.ts",
     "eval": "tsx scripts/eval.ts",
+    "eval:update": "tsx scripts/eval.ts --update",
     "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm eval",
     "prepare": "husky"
   },

@@ -47,8 +47,14 @@ jobs:
 
       - run: pnpm verify
 
+      - name: Generated eval docs are committed
+        run: git diff --exit-code -- docs/EVAL.md README.md fixtures/eval/baseline.json
+
       - name: Demo (PLAN.md §7, M0)
         run: node dist/cli.js --version
 
       - name: Demo (PLAN.md §7, M1)
         run: node dist/cli.js scan --path fixtures/out && node dist/cli.js digest dac1c98a
+
+      - name: Demo (PLAN.md §7, M2)
+        run: node dist/cli.js scan --path fixtures/out && node dist/cli.js findings
