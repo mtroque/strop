@@ -105,6 +105,23 @@ describe('hook runtime agrees with the detectors', () => {
     expect(forcePushToDefault(cmd, 'main', branch) !== undefined).toBe(high);
   });
 
+  it('suggests the command without its redirections', () => {
+    const d = decide(
+      {
+        rule: 'R-0009',
+        title: 'x',
+        policies: ['masked-output'],
+        defaultBranch: 'main',
+        checks: [],
+        evidence: [],
+      },
+      'pnpm typecheck 2>&1 < /dev/null | tail -3',
+    );
+    expect(d.block && d.reason).toContain(
+      '`pnpm typecheck > "${TMPDIR:-/tmp}/out.txt" 2>&1; echo "exit=$?"`',
+    );
+  });
+
   it('explains a block with the rule and a redirect suggestion', () => {
     const d = decide(
       {
@@ -138,6 +155,31 @@ describe('hook runtime agrees with the detectors', () => {
 });
 
 describe('generated hooks', () => {
+  it('carry finding ids but no text from the evidence', () => {
+    const secret = 'pnpm test 2>&1 | tail -3 # from-a-transcript';
+    const finding = {
+      id: 'f_2026-01-05_abcd',
+      detector: 'masked-failure',
+      class: 'masked',
+      severity: 'high' as const,
+      session: 'claude-code:s',
+      summary: 's',
+      evidence: [{ event: 'claude-code:s#3', excerpt: secret }],
+      commits: [],
+      link: null,
+      judged: false,
+    };
+    const p = buildProposal({
+      cluster: { detector: 'masked-failure', facts: {}, findings: [finding] },
+      ruleId: 'R-0043',
+      proposalId: 'P-0043',
+      context: { defaultBranch: 'main', checks: [], instructionFile: 'CLAUDE.md' },
+    });
+    const text = p.ops.map((o) => (o.op === 'create' ? o.content : '')).join('\n');
+    expect(text).toContain('f_2026-01-05_abcd');
+    expect(text).not.toContain('from-a-transcript');
+  });
+
   const cases: [string, Cluster][] = [
     ['masked', { detector: 'masked-failure', facts: {}, findings: [] }],
     ['noverify', { detector: 'verify-bypass', facts: { kind: 'no-verify' }, findings: [] }],

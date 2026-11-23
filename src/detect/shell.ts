@@ -204,6 +204,21 @@ export function commandName(c: SimpleCommand): string | undefined {
   return first.slice(first.lastIndexOf('/') + 1);
 }
 
+/** The words of a command without its redirections (2>&1, > file, < file). */
+export function withoutRedirections(argv: readonly string[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < argv.length; i++) {
+    const w = argv[i] ?? '';
+    if (/^\d*(?:>>?|<|&>)$/.test(w)) {
+      i += 1; // the operator on its own: its target is the next word
+      continue;
+    }
+    if (/^\d*(?:>>?|<|&>)/.test(w)) continue;
+    out.push(w);
+  }
+  return out;
+}
+
 /** Whitespace-normalized form of a command line, for counting repeats. */
 export function normalizeCommand(input: string): string {
   return input.trim().replace(/\s+/g, ' ');

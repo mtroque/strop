@@ -114,6 +114,7 @@ export function registerLadder(program: Command): void {
     )
     .argument('[target]', 'a finding id, a cluster ("verify-bypass/no-verify") or a detector')
     .option('--promote <rule>', 'propose a harder rung for an existing rule')
+    .option('--refresh <rule>', "regenerate a rule's files at its rung from the current templates")
     .option('--rung <n>', 'choose a rung below the first that fits (needs --reason)', rung)
     .option('--reason <text>', 'why a lower rung than the first that fits')
     .option('--project <dir>', 'the project the fix is for', '.')
@@ -121,12 +122,13 @@ export function registerLadder(program: Command): void {
     .action(
       (
         target: string | undefined,
-        flags: Common & { promote?: string; rung?: Rung; reason?: string },
+        flags: Common & { promote?: string; refresh?: string; rung?: Rung; reason?: string },
         cmd: Command,
       ) => {
         const { project, dataDir } = paths(flags);
         const findings = latestFindings(dataDir, cmd);
         const clusters = clustersOf(findings);
+        if (flags.refresh !== undefined) flags.promote = flags.refresh;
         if (target === undefined && flags.promote === undefined) {
           const rows = [...clusters.entries()].sort(([a], [b]) => a.localeCompare(b));
           for (const [key, c] of rows) {
@@ -168,6 +170,7 @@ export function registerLadder(program: Command): void {
               rung: flags.rung,
               reason: flags.reason,
               promotes,
+              refresh: flags.refresh !== undefined,
               context: contextFor(project, dataDir),
             });
           } catch (e) {
@@ -177,7 +180,9 @@ export function registerLadder(program: Command): void {
         const dir = writeProposal(dataDir, proposal, project, findings);
         console.log(
           `${proposal.id}: rule ${proposal.rule.id}, rung ${proposal.rung} (${RUNG_NAMES[proposal.rung]})` +
-            (proposal.promotes !== null ? `, promoting ${proposal.promotes}` : '') +
+            (proposal.promotes !== null
+              ? `, ${proposal.refresh === true ? 'regenerating' : 'promoting'} ${proposal.promotes}`
+              : '') +
             `: ${proposal.rule.title}`,
         );
         console.log(
@@ -209,8 +214,10 @@ export function registerLadder(program: Command): void {
       const rule = approvedRule(p, existing, flags.by);
       const file = writeRule(dataDir, rule);
       saveStatus(dataDir, p, 'approved');
+      const verb =
+        existing === undefined ? 'added' : p.refresh === true ? 'regenerated' : 'promoted';
       console.log(
-        `${rule.id} ${existing !== undefined ? 'promoted' : 'added'}: rung ${rule.rung} (${RUNG_NAMES[rule.rung]}), state ${rule.state}: ${rule.title}`,
+        `${rule.id} ${verb}: rung ${rule.rung} (${RUNG_NAMES[rule.rung]}), state ${rule.state}: ${rule.title}`,
       );
       console.log(`  wrote ${file}`);
       console.log(

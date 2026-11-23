@@ -203,6 +203,25 @@ export function parseCommand(input) {
   return out;
 }
 
+/**
+ * The words of a command without its redirections (2>&1, > file, < file).
+ * @param {string[]} argv
+ */
+export function withoutRedirections(argv) {
+  /** @type {string[]} */
+  const out = [];
+  for (let i = 0; i < argv.length; i++) {
+    const w = argv[i] ?? '';
+    if (/^\d*(?:>>?|<|&>)$/.test(w)) {
+      i += 1; // the operator on its own: its target is the next word
+      continue;
+    }
+    if (/^\d*(?:>>?|<|&>)/.test(w)) continue;
+    out.push(w);
+  }
+  return out;
+}
+
 /** @param {Simple} c */
 function commandName(c) {
   const first = c.argv[0];
@@ -324,7 +343,7 @@ export function maskedOutput(command, extra = []) {
   for (let i = 0; i < parts.length; i++) {
     const c = parts[i];
     if (c === undefined || !matters(c, extra)) continue;
-    const label = c.argv.join(' ');
+    const label = withoutRedirections(c.argv).join(' ');
     if (c.next === '|' && !pipefail) {
       let j = i + 1;
       while (parts[j]?.next === '|') j += 1;
