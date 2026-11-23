@@ -252,6 +252,31 @@ describe('adopt, baseline, promote', () => {
     expect(hook(project, 'R-0001', 'pnpm test > /tmp/o.txt 2>&1; echo "exit=$?"').status).toBe(0);
   });
 
+  it('regenerates a rule at its rung as a reviewable proposal', async () => {
+    const hookFile = join(project, '.claude', 'hooks', 'strop-R-0001.mjs');
+    writeFileSync(hookFile, '// stale\n');
+    logged = [];
+    expect(
+      (await run(['propose', '--refresh', 'R-0001', '--data-dir', data, '--project', project]))
+        .code,
+    ).toBe(0);
+    expect(logged[0]).toBe(
+      'P-0002: rule R-0001, rung 2 (edit-time hook), regenerating R-0001: Read check and commit output whole; never pipe it',
+    );
+    logged = [];
+    await run(['approve', 'P-0002', '--data-dir', data]);
+    expect(logged[0]).toMatch(/^R-0001 regenerated: rung 2/);
+    const r = rule(data, 'R-0001');
+    expect([r.rung, r.proposal, r.history.at(-1)?.note, r.promotion_attempts?.length]).toEqual([
+      2,
+      'P-0002',
+      'regenerated at rung 2 (P-0002)',
+      1,
+    ]);
+    await run(['apply', 'R-0001', '--yes', '--data-dir', data, '--project', project]);
+    expect(readFileSync(hookFile, 'utf8')).toContain('runHook(');
+  });
+
   it('refuses a lower rung without a reason, and a promotion with nowhere harder to go', async () => {
     const r = await run([
       'propose',

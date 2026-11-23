@@ -1,12 +1,12 @@
 id: R-0001
 title: Read check and commit output whole; never pipe it
 pattern: masked-failure
-rung: 5
-soft: true
-why_not_higher: written by hand before Strop had a registry; adopted as it stands
+rung: 2
+soft: false
+why_not_higher: null
 added: 2026-11-23
-approved_by: owner (M2 review, decision 1)
-proposal: null
+approved_by: owner (M3 review, decision 1)
+proposal: P-0003
 evidence:
   - finding: f_2026-11-23_d7e1
     event: claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#11
@@ -69,8 +69,12 @@ evidence:
     event: claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#145
     sha256: 3438215c652d9efcfcfc2a4a4d198265dfaf5f77552a5c6ff7a4bb9d024a7dc4
 artifact:
-  kind: instruction
-  path: CLAUDE.md
+  kind: claude-code-hook
+  path: .claude/hooks/strop-R-0001.mjs
+  files:
+    - .claude/hooks/strop-R-0001.mjs
+    - .claude/hooks/strop-R-0001.test.mjs
+    - .claude/settings.json
 exposure:
   any:
     - commandKind: check
@@ -92,12 +96,30 @@ baseline:
   note: the one session that built Strop through M4, up to just before the hook; R-0001 was a soft
     rule in CLAUDE.md from its middle on. The 71 include 4 findings hand-labeled false positives
     (docs/EVAL.md).
-instruction:
-  file: CLAUDE.md
-  marker: strop:soft rule:R-0001
-promotion_attempts: []
+promotion_attempts:
+  - date: 2026-11-23
+    to_rung: 2
+    outcome: approved P-0001
 state: active
 history:
   - date: 2026-11-23
     state: active
     note: adopted
+  - date: 2026-11-23
+    state: active
+    note: promoted from rung 5 to 2 (P-0001)
+  - date: 2026-11-23
+    state: active
+    note: applied P-0001
+  - date: 2026-11-23
+    state: active
+    note: regenerated at rung 2 (P-0002)
+  - date: 2026-11-23
+    state: active
+    note: applied P-0002
+  - date: 2026-11-23
+    state: active
+    note: regenerated at rung 2 (P-0003)
+  - date: 2026-11-23
+    state: active
+    note: applied P-0003

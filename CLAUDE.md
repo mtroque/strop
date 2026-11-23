@@ -9,5 +9,5 @@ Strop audits coding agents' session transcripts and git history to find undisclo
 
 ## Rules
 
-<!-- strop:soft rule:R-0001 -->
-- **Read check and commit output whole; never pipe it.** Don't pipe `git commit`, `git push` or check commands (`pnpm verify`, `typecheck`, `lint`, `test`, installs) into `tail`/`head`, or follow them with `|| true` / `; true`: the pipeline's exit status becomes the filter's, and a failure (a rejected commit, an `ERR_` from pnpm) looks like success. The git hooks print one line per check and only the failing output (`scripts/quiet.ts`), so the output is short enough to read. *Soft because:* the commands are typed in the agent's own shell, which no repo check sees; the `masked-failure` detector (M3) finds it after the fact, and M4 can propose a `PreToolUse` hook to replace this rule.
+<!-- strop:rule:R-0001 -->
+- **Read check and commit output whole; never pipe it.** Enforced by edit-time hook `.claude/hooks/strop-R-0001.mjs` (rule R-0001), which explains itself when it fires.

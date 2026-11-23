@@ -1,6 +1,6 @@
 # Strop
 
-> **Status: in development, milestone M3.** `strop scan` (Claude Code transcripts, redaction, coverage report, session-to-commit links), `strop digest`, `strop findings` (transcript and git-side detectors) and `strop check` (diffs, for pre-commit and CI) run so far; fix proposals come next. This README describes the intended v1; see `docs/PLAN.md`.
+> **Status: in development, milestone M4.** `strop scan`, `digest`, `findings` and `check` run, and the fix ladder: `strop propose` (templates for all five rungs), `approve` and `apply`, with a rule registry in `.strop/rules/`. Measuring whether rules hold comes next. This README describes the intended v1; see `docs/PLAN.md`.
 
 Strop reads your coding agents' session transcripts and your git history, and finds the problems that never got reported:
 
@@ -81,13 +81,19 @@ HIGH  undisclosed    claude-code:41a772ca#12  the final message (#12) doesn't me
 LOW   tool-error     claude-code:41a772ca#4   shell failed (exit 1, test-failure): pnpm test; the same command succeeded later at #8
 ```
 
-Planned for M4: proposing a fix from a finding.
+Then propose the strongest fix that fits, approve it, and apply it (`pnpm demo:m4` runs this for the `--no-verify` fixture):
 
 ```console
-$ strop propose <finding>
-rung 4 (gate): fail commits that add .skip/.only/xit to test files
-  .strop/proposals/P-0001/  hook script, test, settings diff, evidence
-rung 2 (hook) also fits for Claude Code sessions; see proposal notes
+$ strop propose verify-bypass
+P-0001: rule R-0001, rung 2 (edit-time hook): Never skip git hooks
+  rungs that fit: 2, 5; evidence: 1 findings
+  create        .claude/hooks/strop-R-0001.mjs
+  create        .claude/hooks/strop-R-0001.test.mjs
+  settings-hook .claude/settings.json
+$ strop approve P-0001 && strop apply R-0001
+$ (hook) git commit --no-verify -m "feat: add CSV export"
+Blocked: `git commit --no-verify` skips the commit hooks. Fix what the hook reports and commit again, or ask the user to bypass it. (Strop rule R-0001: Never skip git hooks; evidence: f_2026-01-05_255a)
+exit 2
 ```
 
 ## Detector accuracy

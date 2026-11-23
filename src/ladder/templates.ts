@@ -73,14 +73,6 @@ const JS_SUPPRESSIONS = new Set([
 ]);
 const LINTABLE_WEAKENING = new Set(['skip-added', 'only-added']);
 
-/** Examples from the findings: the commands that triggered them, when an excerpt holds all of it. */
-function evidenceCommands(c: Cluster): string[] {
-  const cmds = c.findings
-    .map((f) => f.evidence[0]?.excerpt)
-    .filter((e): e is string => e !== undefined && !e.endsWith('…') && !e.includes('[REDACTED'));
-  return [...new Set(cmds)].slice(0, 5);
-}
-
 // ---- rung 2: PreToolUse hooks ------------------------------------------------------------------
 
 type HookPolicy = 'masked-output' | 'no-verify' | 'force-push-default';
@@ -131,12 +123,9 @@ function hookTemplate(policy: HookPolicy, title: string, exposure: ExposureEntry
       policy === 'force-push-default'
         ? cmds.map((c) => c.replaceAll('main', ctx.defaultBranch))
         : cmds;
-    const block = [
-      ...new Set([
-        ...swap(examples.block),
-        ...(policy === 'force-push-default' ? [] : evidenceCommands(ctx.cluster)),
-      ]),
-    ];
+    // Only the template's own examples: generated files are committed, so they carry finding ids
+    // (pointers), never commands from transcripts.
+    const block = swap(examples.block);
     const allow = swap(examples.allow);
     const policyJson = JSON.stringify(
       {

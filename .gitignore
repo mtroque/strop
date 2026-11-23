@@ -11,3 +11,4 @@ fixtures/out/
 .strop-demo/
 .strop/links.json
 .strop-test-tmp/
+.claude/settings.local.json

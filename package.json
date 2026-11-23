@@ -21,7 +21,7 @@
   },
   "packageManager": "pnpm@12.15.0",
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && tsx scripts/copy-templates.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint . --max-warnings 0 && prettier --check .",
     "format": "prettier --write .",
@@ -30,7 +30,9 @@
     "eval": "tsx scripts/eval.ts",
     "eval:update": "tsx scripts/eval.ts --update",
     "check:staged": "tsx src/cli.ts check --staged --fail-on high",
-    "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm eval",
+    "test:hooks": "node --test .claude/hooks/*.test.mjs",
+    "demo:m4": "bash scripts/demo-m4.sh",
+    "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm test:hooks && pnpm build && pnpm eval",
     "prepare": "husky"
   },
   "devDependencies": {

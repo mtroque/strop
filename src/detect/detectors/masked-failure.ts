@@ -1,7 +1,7 @@
 import { isFailure } from '../categories.js';
 import { checkKinds, isGitWrite, isInstall, type CheckRule } from '../checks.js';
 import { evidence, finding, shellCommand, short } from '../make.js';
-import { commandName, parseCommand, type SimpleCommand } from '../shell.js';
+import { commandName, parseCommand, withoutRedirections, type SimpleCommand } from '../shell.js';
 import type { Detected, Detector, ToolCall } from '../types.js';
 
 /** Failure text that a check, commit or install prints even when its exit status is lost. */
@@ -30,7 +30,7 @@ export function maskingIn(cmd: string, checks: readonly CheckRule[]): Masking | 
   for (let i = 0; i < parts.length; i++) {
     const c = parts[i];
     if (c === undefined || !matters(c, checks)) continue;
-    const label = c.argv.slice(0, 3).join(' ');
+    const label = withoutRedirections(c.argv).slice(0, 3).join(' ');
     // Walk the pipeline this command starts or sits in, to its last command.
     if (c.next === '|' && !pipefail) {
       let j = i + 1;

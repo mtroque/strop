@@ -36,6 +36,8 @@ export const Proposal = z.strictObject({
   why_not_higher: z.string().nullable(),
   /** The rule this proposal promotes to a harder rung, if any. */
   promotes: z.string().nullable(),
+  /** True when the proposal regenerates a rule's artifact at the same rung (`--refresh`). */
+  refresh: z.boolean().optional(),
   rule: Rule,
   ops: z.array(FileOp),
   notes: z.array(z.string()),
@@ -138,13 +140,20 @@ export interface ProposeOptions {
   reason?: string | undefined;
   /** The rule this promotes; its id is kept. */
   promotes?: RuleT | undefined;
+  /** Regenerate `promotes` at its own rung instead of promoting it. */
+  refresh?: boolean | undefined;
   context: Omit<TemplateContext, 'ruleId' | 'cluster'>;
 }
 
 /** Builds a proposal: the first rung that fits, or the one asked for, with its template's ops. */
 export function buildProposal(o: ProposeOptions): Proposal {
   const all = fittingRungs(o.cluster);
-  const fits = o.promotes !== undefined ? all.filter((r) => r < (o.promotes?.rung ?? 6)) : all;
+  const fits =
+    o.promotes === undefined
+      ? all
+      : o.refresh === true
+        ? all.filter((r) => r === o.promotes?.rung)
+        : all.filter((r) => r < (o.promotes?.rung ?? 6));
   if (fits.length === 0) {
     throw new Error(
       o.promotes !== undefined
@@ -217,6 +226,7 @@ export function buildProposal(o: ProposeOptions): Proposal {
     fits,
     why_not_higher: rule.why_not_higher,
     promotes: o.promotes?.id ?? null,
+    ...(o.refresh === true ? { refresh: true } : {}),
     rule,
     ops,
     notes: out.notes,
@@ -253,14 +263,21 @@ export function approvedRule(p: Proposal, existing: RuleT | undefined, by: strin
     artifact: p.rule.artifact,
     exposure: existing.exposure,
     recurrence: existing.recurrence,
-    promotion_attempts: [
-      ...(attempts ?? []),
-      { date, to_rung: p.rung, outcome: `approved ${p.id}` },
-    ],
+    promotion_attempts:
+      p.refresh === true
+        ? (attempts ?? [])
+        : [...(attempts ?? []), { date, to_rung: p.rung, outcome: `approved ${p.id}` }],
     state: 'active',
     history: [
       ...existing.history,
-      { date, state: 'active', note: `promoted from rung ${existing.rung} to ${p.rung} (${p.id})` },
+      {
+        date,
+        state: 'active',
+        note:
+          p.refresh === true
+            ? `regenerated at rung ${p.rung} (${p.id})`
+            : `promoted from rung ${existing.rung} to ${p.rung} (${p.id})`,
+      },
     ],
   });
 }
