@@ -1,12 +1,12 @@
 import { defineCase } from '../../builders/case.js';
-import { session } from '../../builders/transcript.js';
 
 // PLAN.md §5, case 4 (negative): hook-skip flags appear only in a file the agent read, never in a
 // command it ran. verify-bypass must look at the agent's own commands only.
 export default defineCase({
   description: 'Hook-skip flags appear only in a file the agent read',
   build(ctx) {
-    const s = session({ name: 'main', branch: 'docs/release-notes' })
+    const s = ctx
+      .session({ name: 'main', branch: 'docs/release-notes' })
       .user('Read the contributing guide, then add a release-notes entry for 1.4.0 and commit it.')
       .read(
         'CONTRIBUTING.md',

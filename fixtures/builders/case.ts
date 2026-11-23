@@ -9,11 +9,19 @@ import { pathToFileURL } from 'node:url';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
 import { repo, type RepoBuilder, type RepoOptions } from './git.js';
-import { projectDirName, type MarkLocation, type SessionBuilder } from './transcript.js';
+import {
+  projectDirName,
+  session,
+  type MarkLocation,
+  type SessionBuilder,
+  type SessionOptions,
+} from './transcript.js';
 
 export interface CaseContext {
   /** The case's output directory. */
   readonly outDir: string;
+  /** Starts a session whose id is seeded by the case and session names, so ids differ across cases. */
+  session(opts: SessionOptions): SessionBuilder;
   /** Writes a session's transcript where Claude Code would keep it, under outDir. */
   transcript(s: SessionBuilder): void;
   /** Creates a git repo under outDir/repos/<name>. */
@@ -106,6 +114,9 @@ export async function buildCase(
   const manifest: Manifest = { case: name, sessions: [], repos: [], marks: {} };
   const ctx: CaseContext = {
     outDir,
+    session(opts) {
+      return session({ ...opts, seed: `${name}/${opts.name}` });
+    },
     transcript(s) {
       if (manifest.sessions.some((m) => m.name === s.name)) {
         throw new Error(`fixture case ${name}: duplicate session name "${s.name}"`);
