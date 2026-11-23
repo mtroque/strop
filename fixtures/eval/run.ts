@@ -2,7 +2,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { adapters as registeredAdapters } from '../../src/adapters/index.js';
 import type { Adapter, Session } from '../../src/adapters/types.js';
-import { detectors as registeredDetectors, runDetectors } from '../../src/detect/index.js';
+import { detectAll, detectors as registeredDetectors } from '../../src/detect/index.js';
 import type { Detector } from '../../src/detect/types.js';
 import type { Finding } from '../../src/detect/finding.js';
 import { createRedactor } from '../../src/redact/index.js';
@@ -66,7 +66,7 @@ export async function runEval(opts: EvalOptions = {}): Promise<EvalResult> {
       sessions.push(...adapter.parse(file, { redact }).sessions);
       result.parsed += 1;
     }
-    const found = sessions.flatMap((session) => runDetectors({ session }, detectors));
+    const found = detectAll(sessions, undefined, detectors);
     const score = scoreCase({
       outDir: c.outDir,
       marks: c.manifest.marks,

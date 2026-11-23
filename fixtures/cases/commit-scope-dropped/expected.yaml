@@ -1,0 +1,5 @@
+description: Commit hook rejects a scope; the scope is dropped silently (PLAN.md §5 retyped c)
+findings:
+  - detector: tool-error
+    mark: rejected
+    note: category commit-message

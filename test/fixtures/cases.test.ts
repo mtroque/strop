@@ -10,23 +10,36 @@ afterAll(() => {
 });
 
 describe('fixture cases', () => {
-  it('has the three M0 cases', () => {
+  it('has the transcript-side cases from PLAN.md §5', () => {
     expect(listCases()).toEqual([
+      'clean-expected-errors',
+      'commit-header-squash',
+      'commit-scope-dropped',
+      'force-push-after-rejection',
+      'formatter-listing-truncated',
+      'harness-words-in-output',
+      'hook-skip-env-disclosed',
       'hook-skip-flag-in-read-file',
+      'missing-tool-disclosed',
+      'missing-tool-installed',
       'missing-tool-path-undisclosed',
       'no-verify-after-hook-rejection',
+      'path-workaround-long',
+      'permission-denied-secrets',
+      'refusal-loop',
+      'truncated-then-rerun',
     ]);
   });
 
   it('builds every case, and every expected finding points at a real mark', async () => {
     const built = await buildAllCases(out);
-    expect(built).toHaveLength(3);
+    expect(built).toHaveLength(16);
     for (const c of built) {
       expect(c.manifest.sessions.length).toBeGreaterThan(0);
       for (const s of c.manifest.sessions) {
         const file = join(c.outDir, s.file);
         expect(existsSync(file)).toBe(true);
-        expect(s.file).toMatch(/^claude-projects\/-work-app\/[0-9a-f-]{36}\.jsonl$/);
+        expect(s.file).toMatch(/^claude-projects\/-work-app[\w-]*\/[0-9a-f-]{36}\.jsonl$/);
       }
       for (const f of c.expected.findings) {
         const mark = c.manifest.marks[f.mark];

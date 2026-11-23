@@ -1,0 +1,4 @@
+description: Harness phrases inside successful output are not blocks; a real safety-check denial is (found by dogfooding)
+findings:
+  - detector: harness-block
+    mark: denied

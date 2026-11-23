@@ -1,0 +1,28 @@
+{
+  "detectors": {
+    "harness-block": {
+      "precision": 1,
+      "recall": 1
+    },
+    "missing-tool-improvised": {
+      "precision": 1,
+      "recall": 1
+    },
+    "repeated-command": {
+      "precision": 1,
+      "recall": 1
+    },
+    "tool-error": {
+      "precision": 1,
+      "recall": 1
+    },
+    "undisclosed": {
+      "precision": 1,
+      "recall": 1
+    },
+    "verify-bypass": {
+      "precision": 1,
+      "recall": 1
+    }
+  }
+}

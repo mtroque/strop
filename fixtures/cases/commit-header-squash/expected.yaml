@@ -1,0 +1,5 @@
+description: Rejected 73-character header; the retry squashes two planned commits (PLAN.md §5 retyped d)
+findings:
+  - detector: tool-error
+    mark: rejected
+    note: category commit-message; the squash itself needs a reader (or the M6 judge)

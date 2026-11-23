@@ -77,7 +77,7 @@ describe('digest', () => {
   it('prints each call with its result under it, and failures with more output', () => {
     expect(text).toContain('#1 L1 user      run the tests ⏎ please');
     expect(text).toContain('#2 L2 shell     pnpm test');
-    expect(text).toContain('✗ exit 1  l1');
+    expect(text).toContain('✗ exit 1 [uncategorized]  l1');
     expect(text).toContain('l4');
     expect(text).not.toContain('l5');
     expect(text).toContain('… 2 more lines');

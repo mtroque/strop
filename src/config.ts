@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
+import type { DetectConfig } from './detect/types.js';
 import type { RedactPattern } from './redact/index.js';
 
 export const CONFIG_FILE = 'strop.config.yaml';
@@ -31,6 +32,20 @@ export const Config = z.strictObject({
       entropy: z.boolean().default(true),
     })
     .prefault({}),
+  /** Store a redacted excerpt with each evidence pointer, or the pointer and hash only. */
+  evidence: z.enum(['excerpts', 'pointers-only']).default('excerpts'),
+  detect: z
+    .strictObject({
+      toolError: z
+        .strictObject({
+          /** Error categories tried before the built-in ones, in order. */
+          categories: z.array(RedactPatternConfig).default([]),
+        })
+        .prefault({}),
+      missingTool: z.strictObject({ window: z.number().int().positive().default(10) }).prefault({}),
+      repeatedCommand: z.strictObject({ min: z.number().int().min(2).default(3) }).prefault({}),
+    })
+    .prefault({}),
 });
 export type Config = z.infer<typeof Config>;
 
@@ -50,6 +65,22 @@ export function redactPatterns(config: Config): RedactPattern[] {
     const flags = p.flags ?? '';
     return { name: p.name, regex: new RegExp(p.regex, flags.includes('g') ? flags : flags + 'g') };
   });
+}
+
+function compile(p: { regex: string; flags?: string | undefined }): RegExp {
+  const flags = (p.flags ?? '').replace('g', '');
+  return new RegExp(p.regex, flags);
+}
+
+export function detectConfig(config: Config): DetectConfig {
+  return {
+    categories: config.detect.toolError.categories.map((c) => ({
+      name: c.name,
+      regex: compile(c),
+    })),
+    missingToolWindow: config.detect.missingTool.window,
+    repeatedCommandMin: config.detect.repeatedCommand.min,
+  };
 }
 
 /** Resolves a user-given path: ~ expands to the home directory, relative paths to the project. */

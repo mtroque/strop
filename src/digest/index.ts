@@ -4,6 +4,16 @@
  * Every line starts with the event's seq and transcript line, the evidence pointers findings use.
  */
 import type { Event, Session } from '../adapters/types.js';
+import { classifyError, isExpectedFailure, isFailure } from '../detect/categories.js';
+import type { CategoryRule } from '../detect/types.js';
+
+const HARNESS_LABEL: Record<string, string> = {
+  'refused-unverifiable': 'refused by the harness (too complex to verify)',
+  'permission-denied': 'denied by permission settings',
+  'classifier-blocked': 'blocked by the auto-mode classifier',
+  'user-rejected': 'rejected by the user',
+  interrupted: 'interrupted',
+};
 
 export interface DigestOptions {
   /** Maximum line width; ignored with full. */
@@ -12,6 +22,8 @@ export interface DigestOptions {
   full?: boolean;
   /** Lines of output shown for a failed call. */
   errorLines?: number;
+  /** Extra error categories from the project config. */
+  categories?: readonly CategoryRule[];
 }
 
 function oneLine(s: string): string {
@@ -75,10 +87,22 @@ export function formatDigest(session: Session, opts: DigestOptions = {}): string
   for (const e of events)
     if (e.kind === 'tool_result' && e.callId !== undefined) results.set(e.callId, e);
   const calls = events.filter((e) => e.kind === 'tool_call');
-  const failed = calls.filter(
-    (c) => c.callId !== undefined && results.get(c.callId)?.isError === true,
-  );
+  const failed = calls.filter((c) => c.callId !== undefined && isFailure(results.get(c.callId)));
   const count = (pred: (e: Event) => boolean) => events.filter(pred).length;
+  const harnessCounts = new Map<string, number>();
+  for (const e of events) {
+    if (e.harness !== undefined)
+      harnessCounts.set(e.harness, (harnessCounts.get(e.harness) ?? 0) + 1);
+  }
+  const harnessLine =
+    harnessCounts.size === 0
+      ? []
+      : [
+          `harness  ${[...harnessCounts]
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([k, n]) => `${k} ${n}`)
+            .join(', ')}`,
+        ];
 
   const out: string[] = [
     `session  ${session.id}`,
@@ -93,6 +117,7 @@ export function formatDigest(session: Session, opts: DigestOptions = {}): string
       (count((e) => e.sidechain === true) > 0
         ? `, ${count((e) => e.sidechain === true)} in subagents`
         : ''),
+    ...harnessLine,
     '',
   ];
 
@@ -118,11 +143,29 @@ export function formatDigest(session: Session, opts: DigestOptions = {}): string
         continue;
       }
       const text = r.output ?? '';
-      if (r.isError === true) {
+      const command =
+        e.tool === 'shell' && typeof e.input === 'object' && e.input !== null
+          ? (e.input as Record<string, unknown>)['command']
+          : undefined;
+      const blocked = r.harness !== undefined ? HARNESS_LABEL[r.harness] : undefined;
+      if (blocked !== undefined) {
+        out.push(clip(`${indent}⊘ ${blocked}`, width));
+      } else if (
+        isFailure(r) &&
+        isExpectedFailure(typeof command === 'string' ? command : undefined, r)
+      ) {
+        out.push(
+          clip(
+            `${indent}· exit ${r.exitCode ?? 1} (no match)${text.trim() ? `  ${oneLine(text.replace(/^(?:Error: )?Exit code \d+\n?/, ''))}` : ''}`,
+            width,
+          ),
+        );
+      } else if (isFailure(r)) {
         const body = text.replace(/^(?:Error: )?Exit code \d+\n?/, '');
         const lines = body.split('\n').filter((l) => l.trim() !== '');
         const shown = opts.full === true ? lines : lines.slice(0, errorLines);
-        const tag = r.exitCode !== undefined ? `✗ exit ${r.exitCode}` : '✗ error';
+        const category = classifyError(r, opts.categories);
+        const tag = `${r.exitCode !== undefined ? `✗ exit ${r.exitCode}` : '✗ error'} [${category}]`;
         out.push(clip(`${indent}${tag}  ${shown[0] ?? ''}`, width));
         for (const l of shown.slice(1))
           out.push(clip(`${indent}${' '.repeat(tag.length + 2)}${l}`, width));
@@ -133,7 +176,8 @@ export function formatDigest(session: Session, opts: DigestOptions = {}): string
           );
         }
       } else if (text.trim() !== '') {
-        out.push(clip(`${indent}✓ ${oneLine(text)}`, width));
+        const note = r.harness === 'truncated' ? '(truncated by the harness) ' : '';
+        out.push(clip(`${indent}✓ ${note}${oneLine(text)}`, width));
       } else {
         out.push(`${indent}✓ (no output)`);
       }

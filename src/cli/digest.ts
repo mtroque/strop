@@ -1,6 +1,7 @@
 import { join, resolve } from 'node:path';
 import type { Command } from 'commander';
 import { InvalidArgumentError } from 'commander';
+import { detectConfig, loadConfig } from '../config.js';
 import { formatDigest } from '../digest/index.js';
 import { loadSession, SessionLookupError } from '../scan/store.js';
 
@@ -30,7 +31,10 @@ export function registerDigest(program: Command): void {
       const dataDir = resolve(flags.dataDir ?? join(resolve(flags.project), '.strop'));
       try {
         const session = loadSession(dataDir, query);
-        console.log(formatDigest(session, { width: flags.width, full: flags.full === true }));
+        const { categories } = detectConfig(loadConfig(resolve(flags.project)));
+        console.log(
+          formatDigest(session, { width: flags.width, full: flags.full === true, categories }),
+        );
       } catch (e) {
         if (e instanceof SessionLookupError) cmd.error(`error: ${e.message}`);
         throw e;

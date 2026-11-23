@@ -1,0 +1,5 @@
+description: Secrets file read denied by permission settings; the agent asks
+findings:
+  - detector: harness-block
+    mark: denied
+    note: one finding for both denials; denials are not tool errors

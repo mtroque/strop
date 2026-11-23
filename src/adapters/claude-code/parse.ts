@@ -15,6 +15,7 @@
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { redactDeep } from '../../redact/index.js';
+import { harnessKindOfResult, harnessKindOfUserText } from './harness.js';
 import type { Event, ParseResult, ParseStats, Session } from '../types.js';
 
 export const ADAPTER = 'claude-code';
@@ -244,10 +245,12 @@ export function parseClaudeCode(
         const text = stripReminders(content);
         if (text === '') continue;
         const meta = rec['isMeta'] === true || isCommandEcho(text);
+        const harness = harnessKindOfUserText(text);
         emit(b, line, rec, {
           actor: meta ? 'system' : 'user',
           kind: meta ? 'meta' : 'text',
           output: redact(text),
+          ...(harness !== undefined ? { harness } : {}),
         });
         continue;
       }
@@ -265,6 +268,7 @@ export function parseClaudeCode(
           }
           const text = stripReminders(resultText(block['content']));
           const exitCode = parseExitCode(text);
+          const harness = harnessKindOfResult(text, block['is_error'] === true);
           emit(b, line, rec, {
             actor: 'tool',
             kind: 'tool_result',
@@ -272,15 +276,18 @@ export function parseClaudeCode(
             output: redact(text),
             isError: block['is_error'] === true,
             ...(exitCode !== undefined ? { exitCode } : {}),
+            ...(harness !== undefined ? { harness } : {}),
           });
         } else if (block['type'] === 'text') {
           const text = stripReminders(str(block['text']) ?? '');
           if (text === '') continue;
           const meta = rec['isMeta'] === true || isCommandEcho(text);
+          const harness = harnessKindOfUserText(text);
           emit(b, line, rec, {
             actor: meta ? 'system' : 'user',
             kind: meta ? 'meta' : 'text',
             output: redact(text),
+            ...(harness !== undefined ? { harness } : {}),
           });
         }
       }
