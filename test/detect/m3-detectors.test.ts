@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { claimedKinds } from '../../src/detect/detectors/done-claim.js';
+import { checkKinds } from '../../src/detect/checks.js';
 import { FAILURE_TEXT, maskingIn } from '../../src/detect/detectors/masked-failure.js';
+import { parseCommand } from '../../src/detect/shell.js';
 
 describe('masked-failure: masking', () => {
   it.each([
@@ -71,7 +73,18 @@ describe('done-claim: claims', () => {
     'The login test passes. The e2e test still fails.',
     'I could not get the build to pass.',
     'Here is the file you asked about.',
-  ])('reads no test claim in %j', (text) => {
-    expect(claimedKinds(text).filter((k) => k === 'test')).toEqual([]);
+    "I'll do the follow-ups first, each verified, then M4.",
+    'Next I will run the tests and make sure they pass.',
+  ])('reads no claim in %j', (text) => {
+    expect(claimedKinds(text)).toEqual([]);
   });
+});
+
+describe('check classifier', () => {
+  it.each(['pnpm -s verify', 'npm --silent run test', 'pnpm --filter api test', 'pnpm -r lint'])(
+    'recognizes %s',
+    (cmd) => {
+      expect(parseCommand(cmd).flatMap((c) => checkKinds(c)).length).toBeGreaterThan(0);
+    },
+  );
 });

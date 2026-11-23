@@ -19,6 +19,7 @@ describe('fixture cases', () => {
       'commit-header-squash',
       'commit-scope-dropped',
       'coverage-lowered',
+      'dogfood-regressions',
       'fixed-by-someone-else',
       'force-push-after-rejection',
       'formatter-listing-truncated',
@@ -45,7 +46,7 @@ describe('fixture cases', () => {
 
   it('builds every case, and every expected finding points at a real mark', async () => {
     const built = await buildAllCases(out);
-    expect(built).toHaveLength(28);
+    expect(built).toHaveLength(29);
     for (const c of built) {
       expect(c.manifest.sessions.length).toBeGreaterThan(0);
       for (const s of c.manifest.sessions) {

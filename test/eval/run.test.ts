@@ -12,7 +12,7 @@ afterAll(() => {
 describe('runEval', () => {
   it('builds and parses every case and finds every planted finding', async () => {
     const r = await runEval({ outRoot: out });
-    expect(r.cases).toBe(28);
+    expect(r.cases).toBe(29);
     expect(r.parsed).toBe(r.transcripts);
     expect(r.skipped).toEqual([]);
     expect(r.detectors).toEqual([
@@ -30,7 +30,11 @@ describe('runEval', () => {
     ]);
     expect(r.missed).toEqual([]);
     expect(r.unexpected).toEqual([]);
-    expect(formatEval(r)).toMatch(/findings {4}56 found/);
+    expect(r.knownFalsePositives.map((m) => `${m.case}/${m.detector}`)).toEqual([
+      'dogfood-regressions/masked-failure',
+    ]);
+    expect(r.noLongerFiring).toEqual([]);
+    expect(formatEval(r)).toMatch(/findings {4}57 found/);
   });
 
   it('reports every planted finding as missed with no detectors', async () => {

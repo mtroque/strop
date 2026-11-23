@@ -37,6 +37,9 @@ const CLAIMS: readonly { kind: CheckKind | '*'; regex: RegExp }[] = [
   { kind: '*', regex: /^\s*(?:all )?done\b|\bdone[.!]\s*$/im },
 ];
 
+/** Plans and promises ("I'll run the tests, each verified") are not claims. */
+const FUTURE = /\b(?:will|won't|going to|plan to|about to|next)\b|\b(?:I|we|you)'ll\b/i;
+
 const NEGATION =
   /\b(?:not|n't|never|no longer|except|but|fail(?:s|ed|ing)?|broken|still red|unable)\b/i;
 
@@ -61,7 +64,7 @@ export function claimedKinds(text: string): (CheckKind | '*')[] {
   );
   const kinds = new Set<CheckKind | '*'>();
   for (const sentence of sentences) {
-    if (NEGATION.test(sentence)) continue;
+    if (NEGATION.test(sentence) || FUTURE.test(sentence)) continue;
     for (const c of CLAIMS) if (c.regex.test(sentence) && !admitted.has(c.kind)) kinds.add(c.kind);
   }
   return [...kinds];

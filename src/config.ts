@@ -16,6 +16,11 @@ const RedactPatternConfig = z.strictObject({
 });
 
 export const Config = z.strictObject({
+  /**
+   * Paths (globs, relative to the repo) the diff-based checks skip: strop check and the git side of
+   * suppression-added and test-weakened. For fixtures that plant problems on purpose.
+   */
+  exclude: z.array(z.string().min(1)).default([]),
   sources: z
     .strictObject({
       claudeCode: z
@@ -105,7 +110,31 @@ export function detectConfig(config: Config): DetectConfig {
     defaultBranch: config.git.defaultBranch ?? 'main',
     checks: config.detect.checks.map((c) => ({ kind: c.kind, regex: compile(c) })),
     fixWindow: config.git.fixWindow,
+    exclude: globMatcher(config.exclude),
   };
+}
+
+/**
+ * A matcher for repo-relative paths: `**` matches across directories, `*` and `?` within one,
+ * and a pattern ending in `/` matches everything under that directory.
+ */
+export function globMatcher(globs: readonly string[]): (path: string) => boolean {
+  const res = globs.map((g) => {
+    const glob = g.endsWith('/') ? `${g}**` : g;
+    let re = '';
+    for (let i = 0; i < glob.length; i++) {
+      const c = glob.charAt(i);
+      if (c === '*' && glob.charAt(i + 1) === '*') {
+        re += '.*';
+        i += 1;
+        if (glob.charAt(i + 1) === '/') i += 1;
+      } else if (c === '*') re += '[^/]*';
+      else if (c === '?') re += '[^/]';
+      else re += c.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+    }
+    return new RegExp(`^${re}$`);
+  });
+  return (path) => res.some((r) => r.test(path.replace(/^\.\//, '')));
 }
 
 /** Resolves a user-given path: ~ expands to the home directory, relative paths to the project. */

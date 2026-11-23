@@ -13,7 +13,10 @@ export interface CheckRule {
   regex: RegExp;
 }
 
-const PM = String.raw`(?:pnpm|npm|yarn|bun)(?: run)?`;
+// Package-manager flags that may come before the script: pnpm -s verify, npm --silent run test,
+// pnpm --filter api test.
+const PM_FLAGS = String.raw`(?: (?:-s|--silent|-r|--recursive|-w|--workspace-root|--if-present|(?:--filter|-F|--dir|-C|--prefix)(?:=| )\S+))*`;
+const PM = String.raw`(?:pnpm|npm|yarn|bun)${PM_FLAGS}(?: run)?${PM_FLAGS}`;
 const RUNNER = String.raw`(?:(?:npx|pnpm exec|pnpm dlx|yarn dlx|bunx|uv run|poetry run|python3? -m)\s+)?`;
 
 export const BUILTIN_CHECKS: readonly CheckRule[] = [

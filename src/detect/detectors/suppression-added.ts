@@ -29,7 +29,7 @@ function disclosureFor(kind: string): RegExp[] {
  */
 export const suppressionAdded: Detector = {
   name: 'suppression-added',
-  detect({ session, calls, git }) {
+  detect({ session, calls, git, config }) {
     const hits: Hit[] = [];
     const find = (path: string, text: string) =>
       hits.find((h) => samePath(h.path, path) && h.text === text);
@@ -73,7 +73,7 @@ export const suppressionAdded: Detector = {
     // G: lines the linked commits added.
     for (const c of git?.commits ?? []) {
       const repo = git?.repo;
-      const files = repo?.diff(c.sha) ?? [];
+      const files = (repo?.diff(c.sha) ?? []).filter((f) => !config.exclude(f.path));
       for (const h of suppressionHits(files, (path) => repo?.show(`${c.sha}:${path}`))) {
         const existing = find(h.path, h.text);
         const ev = gitEvidence(c.sha, h.path, h.line, h.text);

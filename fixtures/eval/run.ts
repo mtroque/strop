@@ -38,6 +38,8 @@ export interface EvalResult {
   tallies: Map<string, DetectorTally>;
   missed: (Miss & { case: string })[];
   unexpected: (Finding & { case: string })[];
+  knownFalsePositives: (Miss & { case: string })[];
+  noLongerFiring: (Miss & { case: string })[];
 }
 
 export async function runEval(opts: EvalOptions = {}): Promise<EvalResult> {
@@ -56,6 +58,8 @@ export async function runEval(opts: EvalOptions = {}): Promise<EvalResult> {
     tallies: new Map(),
     missed: [],
     unexpected: [],
+    knownFalsePositives: [],
+    noLongerFiring: [],
   };
 
   for (const c of built) {
@@ -88,6 +92,10 @@ export async function runEval(opts: EvalOptions = {}): Promise<EvalResult> {
     mergeTallies(result.tallies, score.tallies);
     result.missed.push(...score.missed.map((m) => ({ ...m, case: c.name })));
     result.unexpected.push(...score.unexpected.map((f) => ({ ...f, case: c.name })));
+    result.knownFalsePositives.push(
+      ...score.knownFalsePositives.map((m) => ({ ...m, case: c.name })),
+    );
+    result.noLongerFiring.push(...score.noLongerFiring.map((m) => ({ ...m, case: c.name })));
   }
   return result;
 }

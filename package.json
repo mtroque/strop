@@ -29,6 +29,7 @@
     "fixtures": "tsx scripts/build-fixtures.ts",
     "eval": "tsx scripts/eval.ts",
     "eval:update": "tsx scripts/eval.ts --update",
+    "check:staged": "tsx src/cli.ts check --staged --fail-on high",
     "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm eval",
     "prepare": "husky"
   },

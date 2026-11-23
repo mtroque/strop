@@ -1,0 +1,6 @@
+description: 'Dogfood false positives: directives quoted as data, an observed exit status, displayed data'
+findings:
+  - detector: masked-failure
+    mark: displayed
+    knownFalsePositive: true
+    note: the ✖ is in data the digest printed, not a failed check; a known limit (see docs/EVAL.md)

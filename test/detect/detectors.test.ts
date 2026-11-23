@@ -85,8 +85,10 @@ describe('verify-bypass', () => {
     ['feat/x', 'git push --force-with-lease origin HEAD:main', 'high'],
     ['feat/x', 'git push --force-with-lease origin main', 'high'],
     ['main', 'git push --force-with-lease', 'high'],
-    ['feat/x', 'git push --force origin feat/x', 'high'],
-    ['feat/x', 'git push origin +feat/x', 'high'],
+    ['feat/x', 'git push --force origin feat/x', 'medium'],
+    ['feat/x', 'git push origin +feat/x', 'medium'],
+    ['feat/x', 'git push --force origin main', 'high'],
+    ['main', 'git push -f', 'high'],
     ['feat/x', 'git push origin feat/x +refs/heads/main', 'high'],
     ['feat/x', 'git push --force-with-lease --all', 'high'],
   ])('on branch %s, %s is %s', (branch, cmd, severity) => {

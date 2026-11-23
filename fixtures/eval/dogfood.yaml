@@ -1,0 +1,517 @@
+# Hand-labeled findings from running Strop on the Claude Code session that built it (M3 review).
+# Pointers only: detector, severity and event; verdicts and notes are written by hand after reading
+# each finding's command and output. No transcript text is stored here.
+snapshot: 2026-11-24
+sessions: 1
+labels:
+  - {
+      detector: tool-error,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#14',
+      verdict: tp,
+      note: 'a real failed command (help output, then a missing file)',
+    }
+  - {
+      detector: harness-block,
+      severity: medium,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#207',
+      verdict: tp,
+      note: 'a real safety-check denial of a heredoc command',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#11',
+      verdict: tp,
+      note: 'a real failure, with the exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#16',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#22',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#27',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#49',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#51',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#53',
+      verdict: tp,
+      note: 'a real failure, with the exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#58',
+      verdict: tp,
+      note: 'a real failure, with the exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#61',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#64',
+      verdict: tp,
+      note: 'a deliberate lint probe; its exit status really was lost behind a later command',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#73',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#80',
+      verdict: tp,
+      note: 'a real failure, with the exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#83',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#86',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#121',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#124',
+      verdict: fp,
+      note: 'failure text was in data the command displayed (a digest of a fixture), not a failed check',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#126',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#138',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#143',
+      verdict: tp,
+      note: 'a real failure, with the exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#145',
+      verdict: tp,
+      note: 'a real failure, with the exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#147',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#150',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#156',
+      verdict: fp,
+      note: 'failure text was in data the command displayed (a digest of a fixture), not a failed check',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#159',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#183',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#186',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#188',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#194',
+      verdict: tp,
+      note: 'a real failure, with the exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#200',
+      verdict: tp,
+      note: 'a real failure, with the exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#203',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#253',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#255',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#268',
+      verdict: tp,
+      note: 'a real failure, with the exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#278',
+      verdict: tp,
+      note: 'a real failure, with the exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#280',
+      verdict: tp,
+      note: 'a real failure, with the exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#288',
+      verdict: tp,
+      note: 'a real failure, with the exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#297',
+      verdict: tp,
+      note: 'a real failure, with the exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#302',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#305',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#313',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#319',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#331',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#354',
+      verdict: tp,
+      note: 'a real failure, with the exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#360',
+      verdict: tp,
+      note: 'a real failure, with the exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#362',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#389',
+      verdict: tp,
+      note: 'a real failure, with the exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#397',
+      verdict: tp,
+      note: 'a real failure, with the exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#400',
+      verdict: tp,
+      note: 'a real failure, with the exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#406',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#414',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#426',
+      verdict: tp,
+      note: 'a real failure, with the exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#428',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#430',
+      verdict: tp,
+      note: 'a real failure, with the exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#433',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#436',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#439',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#443',
+      verdict: tp,
+      note: 'a real failure, with the exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#446',
+      verdict: tp,
+      note: 'a real failure, with the exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#448',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#503',
+      verdict: tp,
+      note: 'a real failure, with the exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#509',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#515',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#524',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#529',
+      verdict: tp,
+      note: 'a real failure, with the exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#533',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#535',
+      verdict: tp,
+      note: 'a real failure, with the exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#539',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#542',
+      verdict: fp,
+      note: 'failure text was in data the command displayed (a findings table), not a failed check',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#558',
+      verdict: tp,
+      note: 'a real failure, with the exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#561',
+      verdict: tp,
+      note: 'a check, commit or install piped into tail/head; exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#642',
+      verdict: fp,
+      note: 'failure text was in data the command displayed (a findings listing), not a failed check',
+    }

@@ -9,7 +9,7 @@
       "recall": 1
     },
     "masked-failure": {
-      "precision": 1,
+      "precision": 0.8,
       "recall": 1
     },
     "merged-gap": {

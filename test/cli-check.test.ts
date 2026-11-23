@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -69,6 +69,20 @@ describe('strop check', () => {
     expect(await run(['check', '--repo', r.dir])).toBe(0);
     expect(await run(['check', '--repo', r.dir, '--fail-on', 'low'])).toBe(1);
     r.git('reset', '--quiet', '--hard');
+  });
+
+  it('skips paths excluded in strop.config.yaml', async () => {
+    writeFileSync(join(r.dir, 'strop.config.yaml'), 'exclude:\n  - fixtures/**\n');
+    mkdirSync(join(r.dir, 'fixtures'), { recursive: true });
+    writeFileSync(join(r.dir, 'fixtures/planted.ts'), '// @ts-ignore\n');
+    r.git('add', '-A');
+    expect(await run(['check', '--repo', r.dir])).toBe(0);
+    expect(logged.join('\n')).toBe(
+      'strop check (staged, 1 file, 1 excluded by config): no findings',
+    );
+    r.git('reset', '--quiet', '--hard');
+    rmSync(join(r.dir, 'fixtures'), { recursive: true, force: true });
+    rmSync(join(r.dir, 'strop.config.yaml'), { force: true });
   });
 
   it('checks a range and the working tree', async () => {
