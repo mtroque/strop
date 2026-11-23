@@ -101,6 +101,7 @@ export const suppressionAdded: Detector = {
         class: 'workaround',
         severity: h.reason === undefined ? 'high' : 'low',
         session,
+        facts: { kind: h.kind, reason: h.reason === undefined ? 'no' : 'yes' },
         summary:
           h.reason === undefined
             ? `${h.kind} added without a reason in ${where}: ${short(h.text, 80)}`

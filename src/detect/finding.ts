@@ -26,5 +26,10 @@ export const Finding = z.object({
   commits: z.array(z.string()),
   link: z.string().nullable(),
   judged: z.boolean(),
+  /**
+   * What the finding is about, as short key/values (the kind of bypass, the tool, the category).
+   * Findings cluster on detector plus these, and fix templates read them (PLAN.md §4).
+   */
+  facts: z.record(z.string(), z.string()).optional(),
 });
 export type Finding = z.infer<typeof Finding>;

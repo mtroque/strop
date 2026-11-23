@@ -112,6 +112,14 @@ export const maskedFailure: Detector = {
           class: 'masked',
           severity: hidden !== undefined ? 'high' : 'low',
           session,
+          facts: {
+            kind:
+              masking !== undefined
+                ? masking.how.startsWith('piped')
+                  ? 'piped'
+                  : 'or-true'
+                : 'exit-0',
+          },
           summary,
           evidence: ev,
         }),

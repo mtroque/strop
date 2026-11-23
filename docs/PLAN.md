@@ -138,6 +138,8 @@ For each finding cluster, `strop propose` walks the ladder from the top and stop
 - `propose` writes proposals to `.strop/proposals/<id>/` (a description, the evidence, the generated files and a unified diff for the target project).
 - `strop approve <id>` moves it into the registry as a rule with `status: active`.
 - `strop apply <id>` shows the diff and writes it only after confirmation, or the user applies it by hand.
+- `strop adopt` registers an instruction-file rule written by hand (it already carries a `strop:soft` marker) as a rung-5 rule with evidence, so it can be measured and promoted. `strop propose --promote <rule>` proposes a harder rung for an existing rule; the rule keeps its id, evidence and baseline.
+- `strop baseline <rule>` records the rule's recurrence rate per exposed session before its check lands, for M5 to compare against.
 - Nothing is ever written outside `.strop/` without `apply` and a confirmation.
 
 ### Rule registry
@@ -200,7 +202,7 @@ strop/
 
 The pipeline is `scan` (adapters to events, coverage report), then `digest` (readable per-session view, the port of the prototype), `findings` (detectors), `propose` (ladder), `approve` and `apply` (registry, project files), and `report` (measurement). Each stage reads the previous stage's files, so each can be tested on its own.
 
-`strop check` is the CI and pre-commit entry point. It runs the git-side detectors on a diff, so a rung-4 rule can be "run `strop check --rule <id>`" without writing a new script.
+`strop check` is the CI and pre-commit entry point. It runs the git-side detectors on a diff, so a rung-4 rule can be "run `strop check --rule <id>`" without writing a new script. Paths listed under `exclude` in `strop.config.yaml` are skipped (for fixtures that plant problems on purpose).
 
 ## 4. Formats
 
@@ -222,7 +224,8 @@ The pipeline is `scan` (adapters to events, coverage report), then `digest` (rea
   ],
   "commits": [],
   "link": null,
-  "judged": false
+  "judged": false,
+  "facts": { "tool": "pnpm", "dir": "/tmp/pnpm-bin" }
 }
 ```
 
@@ -241,11 +244,13 @@ evidence:                               # the findings that produced it (redacte
   - finding: f_2026-11-20_7c1e
     event: claude-code:3b1f…#212
     sha256: 9a0c…
+proposal: P-0003                        # the proposal it came from
 artifact:                               # what was applied
   kind: env-script
   path: scripts/ensure-pnpm.sh
+  files: [scripts/ensure-pnpm.sh]       # every file the proposal touches
 exposure:                               # when a later session counts as exposed
-  any:
+  any:                                  # command (regex), commandKind (check | git-write | install | shell) or path (regex, for edits)
     - command: '^(pnpm|npm|npx)\b'
 recurrence:                             # what counts as the problem happening again
   detector: missing-tool-improvised
@@ -258,7 +263,11 @@ history:
   - { date: 2026-11-20, state: active }
 ```
 
-A rung-5 rule adds `instruction: { file: CLAUDE.md, marker: "strop:soft rule:R-0012" }` and `promotion_attempts: []`. Each report that finds it `holding` appends a dated attempt record (proposed, rejected because…).
+A rung-5 rule adds `instruction: { file: CLAUDE.md, marker: "strop:soft rule:R-0012" }` and `promotion_attempts: []`. Each report that finds it `holding` appends a dated attempt record (proposed, rejected because…). When it is promoted, its paragraph is replaced by a one-line pointer to the check, marked `<!-- strop:rule:R-0012 -->`.
+
+A rule may carry `baseline: { measured, sessions, exposed_sessions, sessions_with_recurrence, recurrences, rate, note }`, recorded by `strop baseline` before its check lands.
+
+Findings carry optional `facts` (short key/values such as the kind of bypass, the tool or the category). Findings cluster on detector plus these, and the fix templates read them.
 
 ## 5. Test strategy
 
@@ -360,3 +369,5 @@ After v1:
 12. **Download runners:** `npx`/`dlx` count as an improvised use only after a not-found for the same tool in the session.
 13. **Force pushes:** high to the default branch, whatever the flags; to another branch, medium for a plain force push and low with `--force-with-lease` (M3 review).
 14. **Harness versions:** the coverage report lists the agent versions seen and warns when they differ from the version the harness strings came from.
+15. **R-0001 promoted in M4** (M3 review) as the first dogfooded rule: a `PreToolUse` hook scoped to check, commit and install commands (masked-failure's classifier) that blocks piping into `tail`/`head` and `|| true`, allows redirecting to a file, and suggests the redirect. Its recurrence rate per exposed session is recorded as a baseline before the hook lands.
+16. **Pre-commit check** (M3 review): `strop check --staged --fail-on high` runs in this repo's pre-commit hook, with paths to skip set in `strop.config.yaml` (`exclude`), not hardcoded.

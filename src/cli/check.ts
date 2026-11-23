@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path';
 import type { Command } from 'commander';
 import { InvalidArgumentError } from 'commander';
 import { globMatcher, loadConfig } from '../config.js';
+import { readRule } from '../registry/rule.js';
 import { checkDiff } from '../detect/checkdiff.js';
 import { Severity } from '../detect/finding.js';
 import { formatCounts, formatFindings, severityAtLeast } from '../detect/report.js';
@@ -23,6 +24,7 @@ interface CheckFlags {
   base?: string;
   failOn: Severity;
   json?: boolean;
+  rule?: string;
 }
 
 function severity(v: string): Severity {
@@ -51,6 +53,10 @@ export function registerCheck(program: Command): void {
       'medium',
     )
     .option('--json', 'print findings as JSON lines')
+    .option(
+      '--rule <id>',
+      'only the findings a registered rule is about (.strop/rules in the repo)',
+    )
     .action((flags: CheckFlags, cmd: Command) => {
       const repo = Repo.find(resolve(flags.repo));
       if (repo === undefined) cmd.error(`error: ${flags.repo} is not inside a git repository`);
@@ -95,14 +101,24 @@ export function registerCheck(program: Command): void {
           : flags.worktree === true
             ? readText(join(repo.dir, path))
             : repo.show(`:${path}`);
-      const findings = checkDiff(files, label, contentOf);
+      let findings = checkDiff(files, label, contentOf);
+      if (flags.rule !== undefined) {
+        const rule = readRule(join(repo.dir, '.strop'), flags.rule);
+        if (rule === undefined)
+          cmd.error(`error: no rule ${flags.rule} in ${join(repo.dir, '.strop', 'rules')}`);
+        findings = findings.filter(
+          (f) =>
+            f.detector === rule.recurrence.detector &&
+            Object.entries(rule.recurrence.match).every(([k, v]) => f.facts?.[k] === v),
+        );
+      }
       const failing = findings.filter((f) => severityAtLeast(f, flags.failOn));
       if (flags.json === true) {
         for (const f of findings) console.log(JSON.stringify(f));
       } else {
         if (findings.length > 0) console.log(formatFindings(findings));
         console.log(
-          `strop check (${label}, ${files.length} file${files.length === 1 ? '' : 's'}${excluded > 0 ? `, ${excluded} excluded by config` : ''}): ` +
+          `strop check (${flags.rule !== undefined ? `rule ${flags.rule}, ` : ''}${label}, ${files.length} file${files.length === 1 ? '' : 's'}${excluded > 0 ? `, ${excluded} excluded by config` : ''}): ` +
             (findings.length === 0 ? 'no findings' : formatCounts(findings)) +
             (failing.length > 0 ? `; failing: ${failing.length} at ${flags.failOn} or above` : ''),
         );

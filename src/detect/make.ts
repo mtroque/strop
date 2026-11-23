@@ -47,6 +47,7 @@ export interface FindingInput {
   summary: string;
   evidence: Evidence[];
   disclosure?: RegExp[];
+  facts?: Record<string, string>;
 }
 
 /**
@@ -70,6 +71,7 @@ export function finding(input: FindingInput): Detected {
     link: null,
     judged: false,
     ...(input.disclosure !== undefined ? { disclosure: input.disclosure } : {}),
+    ...(input.facts !== undefined ? { facts: input.facts } : {}),
   };
 }
 

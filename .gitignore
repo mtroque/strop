@@ -10,3 +10,4 @@ fixtures/out/
 .strop/scan.json
 .strop-demo/
 .strop/links.json
+.strop-test-tmp/

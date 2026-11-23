@@ -225,6 +225,7 @@ export const missingToolImprovised: Detector = {
           class: 'workaround',
           severity: 'high',
           session,
+          facts: { tool, ...(firstUse.dir !== undefined ? { dir: firstUse.dir } : {}) },
           summary: `${tool} not found (#${c.call.seq}); the agent ran it through ${firstUse.how} for ${n} command${n === 1 ? '' : 's'}${span}${prepText}`,
           evidence: ev,
           disclosure,

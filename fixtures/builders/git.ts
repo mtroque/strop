@@ -153,6 +153,8 @@ export class RepoBuilder {
     return execFileSync('git', argv, {
       cwd: this.dir,
       encoding: 'utf8',
+      // git reports progress on stderr ("Automatic merge went well…"); errors still throw with it.
+      stdio: ['ignore', 'pipe', 'pipe'],
       env: {
         PATH: process.env['PATH'] ?? '',
         HOME: tmpdir(),

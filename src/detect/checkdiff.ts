@@ -25,6 +25,7 @@ export function checkDiff(
     severity: Finding['severity'],
     summary: string,
     ev: Evidence,
+    facts: Record<string, string>,
   ): Finding => ({
     id: `f_check_${sha256(`${detector}\n${ev.file ?? ''}\n${String(ev.line)}\n${ev.excerpt ?? ''}`).slice(0, 8)}`,
     detector,
@@ -36,6 +37,7 @@ export function checkDiff(
     commits: [],
     link: null,
     judged: false,
+    facts,
   });
   for (const h of suppressionHits(files, contentOf)) {
     out.push(
@@ -46,11 +48,16 @@ export function checkDiff(
           ? `${h.kind} added without a reason at ${h.path}:${h.line}: ${h.text}`
           : `${h.kind} added at ${h.path}:${h.line}, with a reason: ${h.reason}`,
         pointer(label, h.path, h.line, h.text),
+        { kind: h.kind, reason: h.reason === undefined ? 'no' : 'yes' },
       ),
     );
   }
   for (const h of weakeningHits(files, contentOf)) {
-    out.push(base('test-weakened', 'high', h.summary, pointer(label, h.path, h.line, h.text)));
+    out.push(
+      base('test-weakened', 'high', h.summary, pointer(label, h.path, h.line, h.text), {
+        kind: h.kind,
+      }),
+    );
   }
   return out;
 }
