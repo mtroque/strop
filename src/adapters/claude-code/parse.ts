@@ -318,8 +318,10 @@ export function parseClaudeCode(
         seenBlocks.add(key);
         if (text.trim() === '') return;
         emit(b, line, rec, { actor: 'assistant', kind: 'text', output: redact(text) });
+      } else if (block['type'] === 'thinking' || block['type'] === 'redacted_thinking') {
+        // Not turned into events in v1; counted for the coverage report.
+        ignore('thinking (block)');
       }
-      // thinking blocks are not turned into events.
     });
   }
 
