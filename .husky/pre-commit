@@ -1,3 +1,1 @@
-pnpm typecheck
-pnpm lint
-pnpm test
+pnpm exec tsx scripts/quiet.ts typecheck lint test

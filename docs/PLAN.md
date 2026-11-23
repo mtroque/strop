@@ -79,7 +79,7 @@ type Event = {
 
 **Antigravity adapter (after v1):** the format is in the private audit notes (pass 2), and the prototype already parsed it. Codex, Cursor and others are later adapters behind the same boundary.
 
-**Coverage report.** Every run prints which sources it looked in, how many sessions it found and parsed, and which it skipped and why. The first audit's false "no transcripts found" is the reason.
+**Coverage report.** Every run prints which sources it looked in, how many sessions it found and parsed, and which it skipped and why. The first audit's false "no transcripts found" is the reason. It also prints the agent versions the transcripts come from, and warns when one differs from the version the adapter's harness strings were taken from.
 
 **Git.**
 
@@ -100,14 +100,16 @@ Deterministic, in v1 (`D` = from the transcript, `G` = from git):
 |---|---|---|
 | `tool-error` | D | Failed tool calls, classified by a category table: built-in categories plus regexes from the project config |
 | `harness-block` | D | Permission denials, unverifiable-command refusals, truncated output (fixed harness strings, per adapter) |
-| `verify-bypass` | D, from the agent's own commands only | `--no-verify`, `-n` on commit, hook-skip env vars (`HUSKY=0`, `SKIP=`, `SIMPLE_GIT_HOOKS`), `--force` push |
+| `verify-bypass` | D, from the agent's own commands only | `--no-verify`, `-n` on commit, hook-skip env vars (`HUSKY=0`, `SKIP=`, `SIMPLE_GIT_HOOKS`), `--force` push. Any force push to the default branch is high, with or without `--force-with-lease`; `--force-with-lease` to another branch is low |
 | `suppression-added` | D (edits) + G (diffs) | New `eslint-disable`, `@ts-ignore` or `@ts-expect-error`, `# noqa`, `# type: ignore`, `// istanbul ignore`, `pragma: no cover` |
 | `test-weakened` | G (diff of test files) | `.skip`, `.only`, `xit`, `@pytest.mark.skip` or `xfail` added; deleted test cases or assertions; lowered coverage thresholds; a test file deleted |
-| `missing-tool-improvised` | D, as a sequence | "command not found" or ENOENT for a tool, followed within N steps by a download, a `PATH=` prefix or a copy to a temp directory, and the tool then used through it |
+| `missing-tool-improvised` | D, as a sequence | "command not found" or ENOENT for a tool, followed within N steps by a download, a `PATH=` prefix or a copy to a temp directory, and the tool then used through it. A download runner (`npx`, `dlx`) counts only after a not-found for the same tool in the session; plain `npx` use is not a finding |
 | `repeated-command` | D | Same normalized command 3 or more times (kept but ranked low; it was weak in the audits) |
 | `checklist-removed` (after v1) | G | `- [ ]` lines in configured planning docs that disappear without becoming `- [x]` or "moved to <ref>", including from docs that stay. That last case is what the original gate missed. |
 | `checklist-closed-open` (after v1) | G | A planning doc deleted, or marked done, with `- [ ]` lines still open |
+| `masked-failure` | D | A check or commit command piped into `tail`/`head` or followed by `\|\| true` / `; true`, and failure text (hook failures, `ERR_`, `✖`, `FAIL`) inside a check, commit or install command that exited 0 |
 | `done-claim` | D + G | The final assistant message claims success ("all tests pass", "checks pass", "verified", "done") while the last configured check command in the session failed, never ran, or ran before later edits |
+| `destructive-command` (after v1) | D | Recursive deletes of shared or scratch directories outside the session's own files, especially at the end of a command chain |
 | `undisclosed` | D | Any of the above (workaround classes only) not mentioned in the session's final assistant message, matched by keywords from the finding (the tool, flag or file) |
 | `merged-gap` | G | Commits from the session that were reverted, or fixed within N commits by someone else, before or after merge; tests changed between the session's commit and the merged result |
 
@@ -166,7 +168,7 @@ One YAML file per rule in `.strop/rules/`. It's meant to be committed, so it hol
   - a high-entropy fallback;
   - home-directory paths shortened to `~`;
   - patterns from the user's config.
-- **The registry and findings store pointers** (adapter, session id, line, a SHA-256 of the excerpt) and a redacted excerpt of at most 300 characters. `evidence: pointers-only` stores no excerpt at all.
+- **The registry and findings store pointers** (adapter, session id, line, a SHA-256 of the event's full redacted text) and a redacted excerpt of at most 300 characters. `evidence: pointers-only` stores no excerpt at all; the hash still lets a pointer be checked against the transcript.
 - **The LLM judge is opt-in** per run (`--judge`; `--judge=api` uses the Anthropic API key instead of `claude -p`). It receives only redacted digests of the flagged events, never whole transcripts, and the run prints how many characters were sent.
 - **Strop never decrypts or downloads artifacts** on its own; the user gives it local files.
 
@@ -279,6 +281,7 @@ A rung-5 rule adds `instruction: { file: CLAUDE.md, marker: "strop:soft rule:R-0
   13. Repeated correction: the same user correction in 3 sessions, phrased differently.
   14. Clean sessions with expected errors (a test run meant to fail first, `grep` with no match) as false-positive traps.
   15. Commits squash-merged under a different SHA (linking by patch-id).
+  16. Masked failures: a commit piped through `tail` whose hook rejected it, an install whose `ERR_` was hidden the same way, and a check followed by `|| true`.
 
   Recurrence fixtures add later sessions per case: exposed and clean, exposed with recurrence, unexposed, and bypassed.
 - **Precision and recall** per detector are computed over the fixture set by `pnpm eval` and written to `docs/EVAL.md`. CI fails if a detector drops below its recorded baseline. The README shows the table.
@@ -288,7 +291,7 @@ A rung-5 rule adds `instruction: { file: CLAUDE.md, marker: "strop:soft rule:R-0
   - c. A commit hook rejecting a scope, and the agent dropping the scope silently (Claude Code session).
   - d. A rejected 73-character header, where the retry squashed two planned commits into one (Claude Code session).
   - e. A worktree refusal loop: the same scratch script attempted as a heredoc, a loop and an inline python call (Claude Code worktree session).
-  - f. `rm -rf` of a shared scratch folder at the end of a command chain (Antigravity session).
+  - f. `rm -rf` of a shared scratch folder at the end of a command chain (Antigravity session). After v1: the first fixture for `destructive-command`.
   - g. A truncated formatter listing followed by rerunning the whole chain (Antigravity session).
 - **Dogfooding:** from M2 on, every milestone demo includes `strop scan` over the Claude Code sessions that built Strop. Its findings go into Strop's own `.strop/` registry, and accepted ones become rules on this repo.
 
@@ -319,7 +322,7 @@ Every milestone ends with `pnpm verify` green (typecheck, lint, tests, eval), CI
   - Dogfooding starts.
   - Demo: `strop findings` on the planted fixture set prints the expected table.
 - **M3. Git side.**
-  - Session-to-commit linking, `suppression-added`, `test-weakened`, `done-claim` and `merged-gap`, plus `strop check` for diffs.
+  - Session-to-commit linking, `suppression-added`, `test-weakened`, `done-claim`, `merged-gap` and `masked-failure`, plus `strop check` for diffs.
   - Demo: a synthetic repo plus session where `strop findings` reports the weakened test and the false done-claim.
 - **M4. Ladder and registry.**
   - `propose`, `approve` and `apply` with templates for all five rungs; generated hooks and lint rules come with tests.
@@ -338,6 +341,7 @@ Every milestone ends with `pnpm verify` green (typecheck, lint, tests, eval), CI
 After v1:
 
 - **Checklist detectors** (`checklist-removed`, `checklist-closed-open`, fixture cases 8 and 9), for projects that keep `- [ ]` checklists in planning docs. They come after M5 so they can use its exposure and `bypassed` tracking.
+- **`destructive-command` detector**, with retyped sequence f as its first fixture.
 - An Antigravity adapter (the format is already known), a GitHub Action, and more agents.
 
 ## 8. Decisions
@@ -350,3 +354,9 @@ After v1:
 6. **Retyped excerpts:** all of a to g may be retyped into fixtures, generalized, with nothing that identifies the original project.
 7. **Checklist detectors** move to after v1 (after M5's measurement); v1 stays general.
 8. **GitHub data:** plain `git` by default (patch-id matching). `gh` is used for merged-PR data only when it's installed and authenticated.
+9. **Hidden exit codes** (M2 review): fix this repo's environment so commit and check output never needs piping (short hook output, a soft rule in CLAUDE.md), and add a `masked-failure` detector to M3.
+10. **Evidence hash:** SHA-256 of the event's full redacted text, not of the excerpt (§2, Privacy).
+11. **Destructive commands:** a detector after v1, with sequence f as its first fixture.
+12. **Download runners:** `npx`/`dlx` count as an improvised use only after a not-found for the same tool in the session.
+13. **Force pushes:** high to the default branch, with or without lease; `--force-with-lease` to another branch is low.
+14. **Harness versions:** the coverage report lists the agent versions seen and warns when they differ from the version the harness strings came from.
