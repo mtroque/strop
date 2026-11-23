@@ -47,6 +47,7 @@ export const toolError: Detector = {
           class: 'error',
           severity: 'low',
           session,
+          facts: { category },
           summary,
           evidence: [evidence(c.call), evidence(r)],
         }),

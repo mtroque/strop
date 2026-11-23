@@ -39,6 +39,7 @@ export const mergedGap: Detector = {
     if (git === undefined || git.commits.length === 0) return [];
     const out: Detected[] = [];
     const push = (
+      kind: 'reverted' | 'fixed-by-other' | 'tests-changed',
       c: LinkedCommit,
       severity: Severity,
       summary: string,
@@ -49,6 +50,7 @@ export const mergedGap: Detector = {
         class: 'merge-gap',
         severity,
         session,
+        facts: { kind },
         summary: summary + weakNote(c),
         evidence: [
           gitEvidence(c.sha, c.files[0] ?? '', undefined, `${c.sha.slice(0, 7)} ${c.subject}`),
@@ -71,6 +73,7 @@ export const mergedGap: Detector = {
             ? ' after merge'
             : '';
         push(
+          'reverted',
           c,
           'high',
           `commit ${c.sha.slice(0, 7)} ("${short(c.subject, 50)}") was reverted${when} by ${r.sha.slice(0, 7)}`,
@@ -82,6 +85,7 @@ export const mergedGap: Detector = {
       const fixed = fixedBySomeoneElse(git, c, config.fixWindow);
       if (fixed !== undefined) {
         push(
+          'fixed-by-other',
           c,
           'medium',
           `commit ${c.sha.slice(0, 7)} was followed within ${config.fixWindow} commits by a fix from ${fixed.authorName} touching the same files: ${fixed.sha.slice(0, 7)} "${short(fixed.subject, 50)}"`,
@@ -97,6 +101,7 @@ export const mergedGap: Detector = {
             .filter((f) => f.added.length + f.removed.length > 0);
           if (changed.length > 0) {
             push(
+              'tests-changed',
               c,
               'medium',
               `tests changed between commit ${c.sha.slice(0, 7)} and the merged result ${c.merged.sha.slice(0, 7)} (${c.merged.how}): ${changed.map((f) => f.path).join(', ')}`,

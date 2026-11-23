@@ -22,7 +22,7 @@ interface FindingsFlags {
   width: number;
 }
 
-function loadSessions(dataDir: string): Session[] {
+export function loadSessions(dataDir: string): Session[] {
   const dir = sessionsDir(dataDir);
   if (!existsSync(dir)) return [];
   return readdirSync(dir)

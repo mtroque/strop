@@ -57,6 +57,7 @@ export const harnessBlock: Detector = {
           class: 'harness',
           severity: spec.severity,
           session,
+          facts: { kind },
           summary: `${spec.what(hits.length)}: ${tools.join(' | ')}`,
           evidence: ev,
         }),

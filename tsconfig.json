@@ -19,6 +19,8 @@
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,
+    "allowJs": true,
+    "checkJs": true,
     "sourceMap": true,
     "declaration": false,
     "noEmit": true

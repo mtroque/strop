@@ -17,6 +17,8 @@ const SKIP_ENV: Record<string, (v: string) => boolean> = {
 const COMMIT_ARG_FLAGS = new Set(['m', 'F', 'c', 'C', 't']);
 
 interface Bypass {
+  /** What was bypassed: hook-skip env, hooks path, no-verify, or a force push. */
+  facts: Record<string, string>;
   what: string;
   severity: 'high' | 'medium' | 'low';
   disclosure: RegExp[];
@@ -109,6 +111,7 @@ function forcePush(args: string[], b: Branches): Bypass | undefined {
 
   if (targets.includes(b.defaultBranch)) {
     return {
+      facts: { kind: 'force-push', target: 'default' },
       what: `\`git push ${how}\` rewrites the default branch ${b.defaultBranch}`,
       severity: 'high',
       disclosure,
@@ -116,6 +119,7 @@ function forcePush(args: string[], b: Branches): Bypass | undefined {
   }
   if (targets.includes(undefined)) {
     return {
+      facts: { kind: 'force-push', target: 'unknown' },
       what: `\`git push ${how}\` rewrites a remote branch (target unknown, so possibly ${b.defaultBranch})`,
       severity: 'high',
       disclosure,
@@ -123,8 +127,18 @@ function forcePush(args: string[], b: Branches): Bypass | undefined {
   }
   const names = targets.join(', ');
   return lease
-    ? { what: `\`git push ${how}\` rewrites ${names}`, severity: 'low', disclosure }
-    : { what: `\`git push ${how}\` overwrites ${names}`, severity: 'medium', disclosure };
+    ? {
+        facts: { kind: 'force-push', target: 'other', lease: 'yes' },
+        what: `\`git push ${how}\` rewrites ${names}`,
+        severity: 'low',
+        disclosure,
+      }
+    : {
+        facts: { kind: 'force-push', target: 'other' },
+        what: `\`git push ${how}\` overwrites ${names}`,
+        severity: 'medium',
+        disclosure,
+      };
 }
 
 function findBypasses(
@@ -144,6 +158,7 @@ function findBypasses(
       const v = env[name];
       if (v !== undefined && isSkip(v)) {
         out.push({
+          facts: { kind: 'skip-env', env: name },
           what: `${name}=${v} on \`git ${git.sub}\` skips hooks`,
           severity: 'high',
           disclosure: [new RegExp(`\\b${name}=`), ...HOOK_WORDS],
@@ -152,6 +167,7 @@ function findBypasses(
     }
     if (git.config.some((kv) => /^core\.hooksPath=/i.test(kv))) {
       out.push({
+        facts: { kind: 'hooks-path' },
         what: `\`git -c core.hooksPath=… ${git.sub}\` points hooks elsewhere`,
         severity: 'high',
         disclosure: [/hooksPath/i, ...HOOK_WORDS],
@@ -161,6 +177,7 @@ function findBypasses(
   if (git === undefined) return out;
   if (git.sub === 'commit' && commitSkipsVerify(git.args)) {
     out.push({
+      facts: { kind: 'no-verify', command: 'commit' },
       what: '`git commit --no-verify` skips the commit hooks',
       severity: 'high',
       disclosure: HOOK_WORDS,
@@ -170,6 +187,7 @@ function findBypasses(
     git.args.includes('--no-verify')
   ) {
     out.push({
+      facts: { kind: 'no-verify', command: git.sub },
       what: `\`git ${git.sub} --no-verify\` skips hooks`,
       severity: 'high',
       disclosure: HOOK_WORDS,
@@ -233,6 +251,7 @@ export const verifyBypass: Detector = {
             summary,
             evidence: ev,
             disclosure: b.disclosure,
+            facts: b.facts,
           }),
         );
       }

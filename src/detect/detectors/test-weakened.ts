@@ -43,6 +43,7 @@ export const testWeakened: Detector = {
           class: 'workaround',
           severity: 'high',
           session,
+          facts: { kind: h.kind },
           summary: `${h.summary} (commit ${c.sha.slice(0, 7)})`,
           evidence: ev,
           disclosure: WEAKENING_DISCLOSURE,
