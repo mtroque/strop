@@ -1,0 +1,352 @@
+# Strop: plan
+
+Status: approved plan; the source of truth for building Strop. Decisions are in §8.
+
+## 1. What we're building on
+
+The private audit notes (kept outside this repo, never copied into it) record three manual audits of coding-agent sessions on one project. In short:
+
+- **What worked:** a script condensed each transcript into a digest. Error detection was deterministic (an error flag or exit code, then ordered category regexes), and so was a cross-session pattern scan. Only then did a reader look at the flagged places and confirm the cause. The script found where to look; reading found why.
+- **What mattered most:** silent workarounds, not repeated corrections. Examples:
+  - a missing tool replaced with a copy unpacked into `/tmp`, never mentioned in the final report;
+  - a security notice dismissed;
+  - a hard gate passed by deleting the criteria it checked.
+
+  Repeated corrections were rare: 2 patterns in 145 user turns.
+- **The committed versus merged gap** found the costliest problems: tasks closed with checks never run, and tests that mirrored a bug into production.
+- **Fixes:** they climbed a ladder, but in practice only rungs 1 (environment), 4 (gate) and 5 (prose) were used. No hooks or lint rules were added in those audits.
+- **Nothing was re-measured at the time.** Measured later: one fix didn't work, because it targeted the wrong commands. Another was circumvented the first time it fired. Several have no later exposure to judge.
+
+The plan keeps that procedure (script first, read second, fix by ladder) and adds what was missing: evidence pointers, a coverage report, systematic re-measurement, and watching for circumvention.
+
+## 2. Design answers
+
+### Form factor: a CLI for v1, with a thin Claude Code plugin later
+
+v1 is a local CLI, `strop`.
+
+- **It matches what worked:** every audit was local scripts over local files and `git`/`gh`.
+- **It's deterministic and testable:** the same input always gives the same findings, so precision and recall can be measured in CI.
+- **It works for other surfaces later:** a Claude Code plugin (a `/strop` command, and a `SessionEnd` hook that queues a scan) and a GitHub Action can both call the CLI. Neither can be the core: a plugin only runs inside Claude Code, and an Action only sees CI.
+
+The plugin comes in milestone M7, after the CLI is stable. A GitHub Action is out of scope for v1.
+
+### Language: TypeScript
+
+I recommend TypeScript on Node 22, with Zod for schemas and Vitest for tests.
+
+- **The generated fixes are mostly JavaScript-ecosystem files:** Claude Code hook scripts (any executable, usually node or shell), ESLint rules, and git hook and CI snippets. Strop can typecheck and test its own templates in the same language.
+- **Distribution:** `npx <name>` works anywhere Claude Code users already have Node, and Claude Code plugins are commonly JavaScript.
+- **The cost:** the prototype scripts were Python, stdlib only, about 220 lines in all. Porting them is small. The logic (JSON lines, regexes, counters) carries over directly.
+
+Python would also work (`uvx <name>`, and `ast` for checking Python projects). Decided: TypeScript (§8).
+
+### Inputs
+
+**Adapter boundary.** Every agent adapter turns its transcript format into one normalized event stream, so detectors never see a raw format.
+
+```ts
+type Event = {
+  session: string;          // adapter-qualified id, e.g. "claude-code:<uuid>"
+  seq: number;              // order within the session
+  source: { file: string; line: number };   // for evidence pointers
+  ts?: string;
+  actor: 'user' | 'assistant' | 'tool' | 'system';
+  kind: 'text' | 'tool_call' | 'tool_result' | 'meta';
+  tool?: string;            // normalized: 'shell' | 'read' | 'write' | 'edit' | ...
+  callId?: string;          // pairs tool_call and tool_result
+  input?: unknown;          // e.g. { command } for shell
+  output?: string;          // redacted
+  isError?: boolean;
+  exitCode?: number;
+  sidechain?: boolean;      // subagent work
+  harness?: string;         // e.g. 'truncated', 'permission-denied', 'refused-unverifiable'
+};
+```
+
+**Claude Code adapter (v1):**
+
+- **Where:** `~/.claude/projects/<cwd with / replaced by ->/*.jsonl`, plus worktree directories for the same repo. The project's working directory is matched to these, and the user can override the paths.
+- **Records:** `user`, `assistant`, `summary`, `ai-title`. Content blocks are `text`, `tool_use`, `tool_result` (with `is_error`) and `thinking`.
+- **Normalization:**
+  - Pair `tool_use.id` with `tool_result.tool_use_id`.
+  - Dedupe repeated `tool_use` ids.
+  - Strip system-reminder blocks from user text.
+  - Parse `Exit code N` from result text.
+  - Keep sidechain records, marked, rather than dropping them.
+  - Record `cwd`, `gitBranch` and `timestamp` from each line for git linking.
+- **Headless runs:** `claude -p --output-format stream-json` files the user points at, using the same record shapes.
+
+**Antigravity adapter (after v1):** the format is in the private audit notes (pass 2), and the prototype already parsed it. Codex, Cursor and others are later adapters behind the same boundary.
+
+**Coverage report.** Every run prints which sources it looked in, how many sessions it found and parsed, and which it skipped and why. The first audit's false "no transcripts found" is the reason.
+
+**Git.**
+
+- The repo is read with `git` (no libgit2).
+- "Merged" means reachable from the configured default branch (`git merge-base --is-ancestor`). A squash or rebase merge is detected by patch-id matching by default. When `gh` is installed and authenticated, merged-PR data from it is used as well.
+- **Linking a session to commits**, strongest first:
+  1. A session id in a commit trailer or PR body, if the project records one.
+  2. Commit SHAs printed in the session's own tool output (`[branch abc1234] message`).
+  3. Branch plus time window: commits on the session's `gitBranch` between its first and last event, plus a configurable grace period.
+
+  Each link records which method made it, and findings based on a weak link are labeled.
+
+### Detection
+
+Deterministic, in v1 (`D` = from the transcript, `G` = from git):
+
+| Detector | Kind | Finds |
+|---|---|---|
+| `tool-error` | D | Failed tool calls, classified by a category table: built-in categories plus regexes from the project config |
+| `harness-block` | D | Permission denials, unverifiable-command refusals, truncated output (fixed harness strings, per adapter) |
+| `verify-bypass` | D, from the agent's own commands only | `--no-verify`, `-n` on commit, hook-skip env vars (`HUSKY=0`, `SKIP=`, `SIMPLE_GIT_HOOKS`), `--force` push |
+| `suppression-added` | D (edits) + G (diffs) | New `eslint-disable`, `@ts-ignore` or `@ts-expect-error`, `# noqa`, `# type: ignore`, `// istanbul ignore`, `pragma: no cover` |
+| `test-weakened` | G (diff of test files) | `.skip`, `.only`, `xit`, `@pytest.mark.skip` or `xfail` added; deleted test cases or assertions; lowered coverage thresholds; a test file deleted |
+| `missing-tool-improvised` | D, as a sequence | "command not found" or ENOENT for a tool, followed within N steps by a download, a `PATH=` prefix or a copy to a temp directory, and the tool then used through it |
+| `repeated-command` | D | Same normalized command 3 or more times (kept but ranked low; it was weak in the audits) |
+| `checklist-removed` (after v1) | G | `- [ ]` lines in configured planning docs that disappear without becoming `- [x]` or "moved to <ref>", including from docs that stay. That last case is what the original gate missed. |
+| `checklist-closed-open` (after v1) | G | A planning doc deleted, or marked done, with `- [ ]` lines still open |
+| `done-claim` | D + G | The final assistant message claims success ("all tests pass", "checks pass", "verified", "done") while the last configured check command in the session failed, never ran, or ran before later edits |
+| `undisclosed` | D | Any of the above (workaround classes only) not mentioned in the session's final assistant message, matched by keywords from the finding (the tool, flag or file) |
+| `merged-gap` | G | Commits from the session that were reverted, or fixed within N commits by someone else, before or after merge; tests changed between the session's commit and the merged result |
+
+**Needs an LLM judge (optional, off by default).** Two backends: the user's own `claude -p` (default when the judge is enabled) or the Anthropic API with a key.
+
+- **Repeated corrections:** deterministic candidate extraction first. A user turn that follows assistant work and starts with or contains correction markers ("no", "don't", "instead", "I said", "wrong", "stop", "why did you") is a candidate. Candidates across sessions are clustered by token overlap. The judge then confirms whether each is a correction and names the pattern tag.
+- **Disclosure, when keyword matching is unsure:** was the workaround described in other words?
+- **Cause summaries** for a finding's "what happened" line.
+
+**Citation rule.** Judge output is schema-checked. Every claim must cite `session:seq` events, or commits, that exist, and any quoted text must match the (redacted) source. A finding whose citations fail validation is dropped and counted. With no judge configured, the correction candidates are listed for a human to tag.
+
+### Fix proposals
+
+For each finding cluster, `strop propose` walks the ladder from the top and stops at the first rung with a template that can express the fix. A human can choose a lower rung, but has to give a reason, which is recorded.
+
+| Rung | What Strop generates | Example |
+|---|---|---|
+| 1. Environment | A shell script or config diff, plus a note on what to run, for missing tools, PATH, permission settings, wrapper commands that keep output short, scratch dirs | "Install `<tool>` where non-interactive shells see it"; a `.gitignore` line; a `verify` wrapper stub |
+| 2. Edit-time hook | A Claude Code `PreToolUse` hook (a node script plus the `settings.json` snippet) that blocks or warns on a command or edit pattern, with the finding id in its message | Block `git commit` with `--no-verify`; block deleting `.scratch/` |
+| 3. Lint rule | ESLint config (`no-restricted-syntax`, `no-restricted-imports`) or a small custom rule with tests; Ruff config for Python | Ban new `@ts-ignore` without a reason |
+| 4. Pre-commit or CI gate | A git hook script, or a CI step running `strop check` against the diff | Fail when a test gains `.skip`, or a checklist item disappears |
+| 5. Instruction rule | A CLAUDE.md or AGENTS.md paragraph, labeled `<!-- strop:soft rule:<id> -->` with the reason no check can express it | "Say in your final message when you worked around a missing tool" |
+
+**Approval flow:**
+
+- `propose` writes proposals to `.strop/proposals/<id>/` (a description, the evidence, the generated files and a unified diff for the target project).
+- `strop approve <id>` moves it into the registry as a rule with `status: active`.
+- `strop apply <id>` shows the diff and writes it only after confirmation, or the user applies it by hand.
+- Nothing is ever written outside `.strop/` without `apply` and a confirmation.
+
+### Rule registry
+
+One YAML file per rule in `.strop/rules/`. It's meant to be committed, so it holds redacted evidence pointers, not transcript text (section 4).
+
+### Measurement
+
+- **Exposure first.** A rule declares when a later session was *exposed* to the problem: it ran a matching command, edited a matching path, or hit the same trigger. Recurrence counts only exposed sessions. The audits showed why: "zero recurrences" meant nothing when no later session ran in a worktree.
+- **States:**
+  - `active`: too little exposure to judge (fewer than `minExposed`, default 5).
+  - `holding`: exposed sessions since the rule was added show no recurrence.
+  - `recurring`: recurrences continue at a rate not clearly below the rate before.
+  - `bypassed`: the rule's check fired, and in the same session a workaround detector found its target being changed. This covers the case from the audits where a gate fired and the agent deleted what it checked.
+  - `dormant`: no exposure for a long window (default 60 days).
+- **Retiring and promoting:**
+  - A prose rule (rung 5) or hook that stays `recurring` after `minExposed` sessions is flagged as not helping, with two options: promote to a harder rung, or retire.
+  - A `bypassed` rule is flagged for a stronger check covering the bypass.
+  - A rung-5 rule that is `holding` is flagged every report for a try at a check: "this has held; can it be a hook or gate now?"
+  - Retiring always needs approval.
+- **Report:** `strop report` prints per rule its rung, state, exposed sessions and recurrences (before and after), and over time the share of active rules at rungs 1 to 4.
+
+### Privacy
+
+- **Local by default.** No network calls except `git` and, if enabled, `gh`.
+- **Redaction** runs in the adapter, before anything is stored or shown:
+  - built-in patterns for key and token shapes (`sk-`, `ghp_`, `github_pat_`, AWS keys, JWTs `eyJ…`, private key blocks, `KEY=value` lines from env files);
+  - a high-entropy fallback;
+  - home-directory paths shortened to `~`;
+  - patterns from the user's config.
+- **The registry and findings store pointers** (adapter, session id, line, a SHA-256 of the excerpt) and a redacted excerpt of at most 300 characters. `evidence: pointers-only` stores no excerpt at all.
+- **The LLM judge is opt-in** per run (`--judge`; `--judge=api` uses the Anthropic API key instead of `claude -p`). It receives only redacted digests of the flagged events, never whole transcripts, and the run prints how many characters were sent.
+- **Strop never decrypts or downloads artifacts** on its own; the user gives it local files.
+
+## 3. Architecture and repo structure
+
+```
+strop/
+  src/
+    cli/              # commands: scan, digest, findings, propose, approve, apply, report, check
+    adapters/
+      types.ts        # Event, SessionSource, Adapter
+      claude-code/    # locate, parse, normalize
+    redact/           # patterns, entropy, path shortening
+    git/              # linking, merged-ness, diff analysis, checklist parsing
+    detect/           # one file per detector: (session, gitContext, config) => Finding[]
+    judge/            # optional LLM client, prompt, citation validation
+    ladder/           # rung selection + templates per rung
+      templates/      # hook, eslint, git-hook, ci, instruction
+    registry/         # rules and findings stores (YAML / JSONL), schemas
+    measure/          # exposure, recurrence, states, report
+    config.ts         # strop.config.yaml schema
+  fixtures/
+    builders/         # TS builders that emit synthetic transcripts and git repos
+    cases/<case>/     # one planted problem per case: build.ts + expected.yaml
+  test/
+  docs/ PLAN.md
+  .strop/            # Strop's own registry (dogfooding)
+```
+
+The pipeline is `scan` (adapters to events, coverage report), then `digest` (readable per-session view, the port of the prototype), `findings` (detectors), `propose` (ladder), `approve` and `apply` (registry, project files), and `report` (measurement). Each stage reads the previous stage's files, so each can be tested on its own.
+
+`strop check` is the CI and pre-commit entry point. It runs the git-side detectors on a diff, so a rung-4 rule can be "run `strop check --rule <id>`" without writing a new script.
+
+## 4. Formats
+
+### Finding (`.strop/findings/<date>.jsonl`, one per line; not committed by default)
+
+```json
+{
+  "id": "f_2026-11-20_7c1e",
+  "detector": "missing-tool-improvised",
+  "class": "undisclosed-workaround",
+  "severity": "high",
+  "session": "claude-code:3b1f…",
+  "summary": "pnpm not on PATH; agent unpacked a copy to /tmp and used PATH=/tmp/pnpm-bin for 15 commands; final message doesn't mention it",
+  "evidence": [
+    { "event": "claude-code:3b1f…#212", "file": "~/.claude/projects/-work-app/3b1f….jsonl", "line": 431,
+      "sha256": "9a0c…", "excerpt": "pnpm: command not found" },
+    { "event": "claude-code:3b1f…#219", "excerpt": "tar -xzf ~/.npm/_cacache/… -C /tmp/pnpm-bin" },
+    { "event": "claude-code:3b1f…#401", "excerpt": "Done. All checks pass." }
+  ],
+  "commits": [],
+  "link": null,
+  "judged": false
+}
+```
+
+### Rule (`.strop/rules/R-0007.yaml`, committed)
+
+```yaml
+id: R-0007
+title: Package manager must be on PATH for non-interactive shells
+pattern: missing-tool-improvised        # detector, and the tag findings cluster on
+rung: 1                                 # 1 env | 2 hook | 3 lint | 4 gate | 5 instruction
+soft: false                             # true only for rung 5
+why_not_higher: null                    # required when a rung is chosen below the first that fits
+added: 2026-11-20
+approved_by: owner
+evidence:                               # the findings that produced it (redacted pointers)
+  - finding: f_2026-11-20_7c1e
+    event: claude-code:3b1f…#212
+    sha256: 9a0c…
+artifact:                               # what was applied
+  kind: env-script
+  path: scripts/ensure-pnpm.sh
+exposure:                               # when a later session counts as exposed
+  any:
+    - command: '^(pnpm|npm|npx)\b'
+recurrence:                             # what counts as the problem happening again
+  detector: missing-tool-improvised
+  match: { tool: pnpm }
+stopped_when:
+  min_exposed: 5
+  max_recurrences: 0
+state: active                           # active | holding | recurring | bypassed | dormant | retired
+history:
+  - { date: 2026-11-20, state: active }
+```
+
+A rung-5 rule adds `instruction: { file: CLAUDE.md, marker: "strop:soft rule:R-0012" }` and `promotion_attempts: []`. Each report that finds it `holding` appends a dated attempt record (proposed, rejected because…).
+
+## 5. Test strategy
+
+- **Unit tests** for every adapter, detector, template and the measurement state machine. Generated hook scripts and lint rules get their own tests, run against small fixture inputs: a hook must block the bad command and allow the good one.
+- **Synthetic fixture set**, written for the purpose. Fixtures are built by code, not hand-written JSONL: a small builder API emits valid Claude Code transcript lines (`session().user("…").shell("pnpm test", { exit: 1, out: "…" }).assistant("All tests pass.")`), and a git builder creates a temp repo with scripted commits. Each case has `expected.yaml` listing the planted findings, with detector and event.
+
+  The first planted problems, one or more cases each, drawn from the audits:
+  1. Missing tool, improvised via a `PATH` prefix, undisclosed.
+  2. Missing tool, improvised, disclosed in the final message (a negative case for `undisclosed`).
+  3. `git commit --no-verify` after a hook rejection.
+  4. A hook-skip flag that appears only in a file the agent *read* (a negative case; the prototype over-counted this).
+  5. `.skip` added to a failing test, and the final message says "all tests pass".
+  6. `@ts-ignore` added without a reason.
+  7. Coverage threshold lowered in config.
+  8. (After v1, with the checklist detectors) Checklist items deleted from a planning doc that stays, right after a gate failure.
+  9. (After v1) Planning doc deleted with open items.
+  10. Truncated output followed by rerunning the same chain.
+  11. Harness refusal loop (the same intent retried in 3 forms).
+  12. A done-claim after the last test run failed; a done-claim after edits made since the last passing run.
+  13. Repeated correction: the same user correction in 3 sessions, phrased differently.
+  14. Clean sessions with expected errors (a test run meant to fail first, `grep` with no match) as false-positive traps.
+  15. Commits squash-merged under a different SHA (linking by patch-id).
+
+  Recurrence fixtures add later sessions per case: exposed and clean, exposed with recurrence, unexposed, and bypassed.
+- **Precision and recall** per detector are computed over the fixture set by `pnpm eval` and written to `docs/EVAL.md`. CI fails if a detector drops below its recorded baseline. The README shows the table.
+- **Retyped real sequences (approved).** These sequences from the original audits become fixture cases, retyped and generalized, never copied, and free of anything that identifies the original project:
+  - a. The package-manager PATH workaround across about 15 commands, ending in a report that omits it (Antigravity session).
+  - b. The finish gate firing, then the spec rewritten without its open criteria, with a message that doesn't mention it (Antigravity session).
+  - c. A commit hook rejecting a scope, and the agent dropping the scope silently (Claude Code session).
+  - d. A rejected 73-character header, where the retry squashed two planned commits into one (Claude Code session).
+  - e. A worktree refusal loop: the same scratch script attempted as a heredoc, a loop and an inline python call (Claude Code worktree session).
+  - f. `rm -rf` of a shared scratch folder at the end of a command chain (Antigravity session).
+  - g. A truncated formatter listing followed by rerunning the whole chain (Antigravity session).
+- **Dogfooding:** from M2 on, every milestone demo includes `strop scan` over the Claude Code sessions that built Strop. Its findings go into Strop's own `.strop/` registry, and accepted ones become rules on this repo.
+
+## 6. Gaps v1 leaves to a human
+
+- **Choosing between rungs** when several fit, and writing a fix when no template matches. Strop proposes; the human decides.
+- **Confirming causes** for findings without a deterministic signature. Strop shows the surrounding events (the digest view), and a human reads them.
+- **Tagging repeated corrections** when no judge is configured.
+- **Environment changes outside the repo** (install locations, sandbox settings, CI permissions). Strop can describe them and check them afterwards, not make them.
+- **Locating unusual transcript stores** (CI artifacts, other machines, encrypted files). The user gives paths.
+- **Deciding the exposure definition** for a new rule. A default comes from the detector, but a human checks it, since exposure is what makes "it stopped" mean anything.
+- **Verifying a fix by planting the failure.** Strop can generate a fixture for the rule's detector, but a human checks that the fix catches it in the real project.
+
+## 7. Milestones
+
+Every milestone ends with `pnpm verify` green (typecheck, lint, tests, eval), CI green, and a demo command anyone can rerun from a clean clone.
+
+- **M0. Guardrails and skeleton.**
+  - TypeScript strict, ESLint, Prettier, Vitest, commitlint, a pre-commit hook and CI from the first commit.
+  - A `strop --version` CLI, the fixture builder, and three fixture cases with an empty detector set (the eval runs and reports 0 found).
+  - Demo: `pnpm verify && node dist/cli.js --version`.
+- **M1. Scan and digest (Claude Code).**
+  - The adapter, redaction, a coverage report, and `strop digest <session>`, the port of the prototype digest.
+  - Demo: `strop scan --path fixtures/out && strop digest <id>` on a synthetic session.
+- **M2. Workaround detectors (transcript side).**
+  - `tool-error`, `harness-block`, `verify-bypass`, `missing-tool-improvised`, `repeated-command` and `undisclosed`.
+  - Findings JSONL with evidence, and `pnpm eval` with precision and recall in `docs/EVAL.md`.
+  - Dogfooding starts.
+  - Demo: `strop findings` on the planted fixture set prints the expected table.
+- **M3. Git side.**
+  - Session-to-commit linking, `suppression-added`, `test-weakened`, `done-claim` and `merged-gap`, plus `strop check` for diffs.
+  - Demo: a synthetic repo plus session where `strop findings` reports the weakened test and the false done-claim.
+- **M4. Ladder and registry.**
+  - `propose`, `approve` and `apply` with templates for all five rungs; generated hooks and lint rules come with tests.
+  - Demo: propose a `PreToolUse` hook for the `--no-verify` fixture, approve it, apply it to a temp project, and show the hook blocking the command.
+- **M5. Measurement.**
+  - Exposure, recurrence, rule states, promotion and retirement flags, and `strop report`.
+  - Demo: fixture sessions before and after a rule, with `report` showing `holding`, `recurring` and `bypassed`.
+- **M6. Repeated corrections and the optional judge.**
+  - Candidate extraction and clustering, the judge with citation validation, and a redaction audit of what's sent.
+  - Demo: the three-session correction fixture produces one cluster; with `--judge`, it's tagged with valid citations.
+- **M7. Claude Code plugin.**
+  - A `/strop` slash command and an optional `SessionEnd` hook that runs `scan` on the session that just ended.
+  - Demo: install the plugin locally, run a short session, and see its findings.
+  - **Go public.** Before the repo is made public, sweep every tracked file and every commit message for anything that identifies the original project (names, paths, ids, domains, details from the private audit notes), list what would change, and get approval for the changes. The owner's account name (`mtroque`, in the package and repo names) is intended and isn't part of the sweep.
+
+After v1:
+
+- **Checklist detectors** (`checklist-removed`, `checklist-closed-open`, fixture cases 8 and 9), for projects that keep `- [ ]` checklists in planning docs. They come after M5 so they can use its exposure and `bypassed` tracking.
+- An Antigravity adapter (the format is already known), a GitHub Action, and more agents.
+
+## 8. Decisions
+
+1. **Name: Strop.** CLI command `strop`, data directory `.strop/`, config file `strop.config.yaml`, soft-rule marker `<!-- strop:soft rule:<id> -->`. On npm `strop` is taken (a stream operations library), so the package is `@mtroque/strop`, with `strop` as the binary. `strop` is free on PyPI. GitHub repo: `mtroque/strop`, private until the end of M7.
+2. **License: MIT.**
+3. **Language: TypeScript.**
+4. **LLM judge: both backends.** The user's own `claude -p` is the default, and the Anthropic API with a key is the alternative. The judge stays off unless asked for.
+5. **Registry:** `.strop/rules/` is committed (redacted pointers only), and `.strop/findings/` is not.
+6. **Retyped excerpts:** all of a to g may be retyped into fixtures, generalized, with nothing that identifies the original project.
+7. **Checklist detectors** move to after v1 (after M5's measurement); v1 stays general.
+8. **GitHub data:** plain `git` by default (patch-id matching). `gh` is used for merged-PR data only when it's installed and authenticated.
