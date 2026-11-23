@@ -38,6 +38,39 @@ describe('redaction', () => {
     );
   });
 
+  it('redacts exported and quoted values', () => {
+    expect(r('export API_KEY=abc123')).toBe('export API_KEY=[REDACTED:env-secret]');
+    expect(r('API_KEY="sk-abcdefghijklmnopqrstuvwx"')).toBe('API_KEY=[REDACTED:env-secret]');
+    expect(r('API_KEY="short value"')).toBe('API_KEY=[REDACTED:env-secret]');
+    expect(r("API_KEY='sk-abcdefghijklmnopqrstuvwx'")).toBe('API_KEY=[REDACTED:env-secret]');
+    expect(r("export API_KEY='two words' && run")).toBe(
+      'export API_KEY=[REDACTED:env-secret] && run',
+    );
+    for (const s of [
+      'export API_KEY=abc123',
+      'API_KEY="sk-abcdefghijklmnopqrstuvwx"',
+      "API_KEY='sk-abcdefghijklmnopqrstuvwx'",
+    ]) {
+      expect(r(s)).not.toMatch(/abc123|sk-abc/);
+    }
+  });
+
+  it('redacts secret-named keys in JSON and YAML', () => {
+    expect(r('{"API_KEY": "abc123", "accessToken":"t0k", "name": "app"}')).toBe(
+      '{"API_KEY": [REDACTED:json-secret], "accessToken":[REDACTED:json-secret], "name": "app"}',
+    );
+    expect(r('db:\n  password: hunter2\n  host: localhost\n- api_key: abc')).toBe(
+      'db:\n  password: [REDACTED:yaml-secret]\n  host: localhost\n- api_key: [REDACTED:yaml-secret]',
+    );
+    for (const s of [
+      '{"author": "Ada", "keywords": "x", "primaryKey": "id"}',
+      'token: $GH_TOKEN',
+      'auth:\n  provider: github',
+    ]) {
+      expect(r(s)).toBe(s);
+    }
+  });
+
   it('leaves ordinary assignments, $VAR references and code alone', () => {
     for (const s of [
       'PATH=/tmp/pnpm-bin:$PATH pnpm test',

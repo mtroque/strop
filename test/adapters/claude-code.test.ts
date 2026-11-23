@@ -77,11 +77,13 @@ describe('Claude Code adapter', () => {
     expect(s.events.map((e) => e.sidechain === true)).toEqual([false, true, true, false]);
   });
 
-  it('skips thinking blocks and reads block-form tool results', () => {
+  it('counts thinking blocks without turning them into events, and reads block-form results', () => {
     const b = session({ name: 'd' })
       .thinking('hmm')
       .tool('Grep', { pattern: 'TODO' }, { out: 'a.ts:1: TODO', asBlocks: true });
-    const s = only(parse(b).sessions);
+    const parsed = parse(b);
+    expect(parsed.stats.ignoredTypes).toEqual({ 'thinking (block)': 1 });
+    const s = only(parsed.sessions);
     expect(kinds(s.events)).toEqual(['assistant:tool_call', 'tool:tool_result']);
     expect(s.events[0]?.tool).toBe('search');
     expect(s.events[1]?.output).toBe('a.ts:1: TODO');

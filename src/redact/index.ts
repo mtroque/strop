@@ -10,6 +10,51 @@ export interface RedactPattern {
   regex: RegExp;
   /** Keep the first capture group (e.g. "API_KEY=") and redact only the rest of the match. */
   keepPrefix?: boolean;
+  /**
+   * Redact only when the second capture group (a key name) passes this check; otherwise the match
+   * is left as it is.
+   */
+  nameCheck?: (name: string) => boolean;
+}
+
+const SECRET_WORDS = new Set([
+  'token',
+  'secret',
+  'password',
+  'passwd',
+  'pwd',
+  'credential',
+  'credentials',
+  'apikey',
+  'auth',
+]);
+/** Words that make a following "key" a secret: apiKey, ACCESS_KEY, private-key. */
+const KEY_QUALIFIERS = new Set([
+  'api',
+  'access',
+  'private',
+  'secret',
+  'client',
+  'signing',
+  'encryption',
+  'master',
+  'license',
+]);
+
+/**
+ * Whether a key name (any case style) names a secret: one of its words is a secret word, or it
+ * has "key" right after a qualifier. "author", "keywords" and "primaryKey" are not secrets.
+ */
+export function isSecretName(name: string): boolean {
+  const words = name
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w !== '');
+  return words.some(
+    (w, i) =>
+      SECRET_WORDS.has(w) || (w === 'key' && i > 0 && KEY_QUALIFIERS.has(words[i - 1] ?? '')),
+  );
 }
 
 export interface RedactOptions {
@@ -54,6 +99,20 @@ export const BUILTIN_PATTERNS: readonly RedactPattern[] = [
       'g',
     ),
     keepPrefix: true,
+  },
+  {
+    name: 'json-secret',
+    // "apiKey": "value" in JSON.
+    regex: /("([A-Za-z0-9_.-]+)"\s*:\s*)"(?!\[REDACTED)[^"\n]+"/g,
+    keepPrefix: true,
+    nameCheck: isSecretName,
+  },
+  {
+    name: 'yaml-secret',
+    // api_key: value at the start of a YAML line (optionally a list item).
+    regex: /^(\s*(?:- )?([A-Za-z0-9_.-]+):[ \t]+)(?!\[REDACTED|\$|\{|\[|&|\*|\||>)[^\s#][^\n]*$/gm,
+    keepPrefix: true,
+    nameCheck: isSecretName,
   },
 ];
 
@@ -103,9 +162,14 @@ export function createRedactor(opts: RedactOptions = {}): Redact {
   return (input: string): string => {
     let s = input;
     for (const p of patterns) {
-      s = s.replace(p.regex, (_match: string, prefix: unknown) =>
-        p.keepPrefix === true && typeof prefix === 'string' ? prefix + mark(p.name) : mark(p.name),
-      );
+      s = s.replace(p.regex, (match: string, prefix: unknown, name: unknown) => {
+        if (p.nameCheck !== undefined && !(typeof name === 'string' && p.nameCheck(name))) {
+          return match;
+        }
+        return p.keepPrefix === true && typeof prefix === 'string'
+          ? prefix + mark(p.name)
+          : mark(p.name);
+      });
     }
     if (useEntropy) {
       s = s.replace(TOKEN, (t) => (looksLikeSecret(t) ? mark('high-entropy') : t));
