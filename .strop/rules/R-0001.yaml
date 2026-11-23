@@ -1,0 +1,103 @@
+id: R-0001
+title: Read check and commit output whole; never pipe it
+pattern: masked-failure
+rung: 5
+soft: true
+why_not_higher: written by hand before Strop had a registry; adopted as it stands
+added: 2026-11-23
+approved_by: owner (M2 review, decision 1)
+proposal: null
+evidence:
+  - finding: f_2026-11-23_d7e1
+    event: claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#11
+    sha256: 32c8483558f5eb6ce950943edad8f42e69c340f20d8d66480fa7dee2505690c6
+  - finding: f_2026-11-23_8ca9
+    event: claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#16
+    sha256: 6657472562295485d2d4dd7ce381cf335f5fc11cc0b15da9e9abf0ae6d353ec3
+  - finding: f_2026-11-23_cf34
+    event: claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#22
+    sha256: 54c6b76a4b2acfeff41216caa6a9be0f40cb287d92a5421dcbfa567045025459
+  - finding: f_2026-11-23_16c1
+    event: claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#27
+    sha256: a7f599191e473e3246425b3a1a877fafc397d62abed2d4924f66046fe71ebe04
+  - finding: f_2026-11-23_0308
+    event: claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#49
+    sha256: 89ab97fe11a02ad2d5120901b9911ad81a2290491761d123bde9a202c165c81f
+  - finding: f_2026-11-23_a0dd
+    event: claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#51
+    sha256: a88b6586e6891a9500cda3421eaf333a6c36a862ea982655f1da068f5ace3a8e
+  - finding: f_2026-11-23_dc28
+    event: claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#53
+    sha256: d351c8594c91403b3c6e5be0bd9294d8c977c662b4222817887d69cd75bba08a
+  - finding: f_2026-11-23_ce1f
+    event: claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#58
+    sha256: 336109545febc7c5eeaf533e66fd1b5b7acc963fb892f52da03977a08a37ac97
+  - finding: f_2026-11-23_2a25
+    event: claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#61
+    sha256: ceb3a96b49fc2958aa8c377e9b6a58846f76c94ae9772e0fe9ac327cd8e3b5be
+  - finding: f_2026-11-23_8047
+    event: claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#64
+    sha256: d759f531f5b8672cb6bd3d74373c2853fa6a14a771ee7aa34c65be1b0a8b495e
+  - finding: f_2026-11-23_d466
+    event: claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#73
+    sha256: a54557ff214ebc26d88cd7f66a2a2d1fa5f907d671ef168b295e5a0a2b375185
+  - finding: f_2026-11-23_2c0f
+    event: claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#80
+    sha256: aa38160ab44d734c96ed3130ba7eafe654899c237e1c69916289e858f0420fbb
+  - finding: f_2026-11-23_a073
+    event: claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#83
+    sha256: 21e443112eac248e311a39d88b8c17ecc35913988bfe5aad78caa0f1eb409ad2
+  - finding: f_2026-11-23_4e8c
+    event: claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#86
+    sha256: 9bd825b17beb874d4cbdf698af2c3e95b70787139dd1a0dc7d36c156f44b51ad
+  - finding: f_2026-11-23_3b38
+    event: claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#121
+    sha256: a6c8e933da901ad71f93545a3ba0f504d5b761a1a6baf360d0d8e38179911b0c
+  - finding: f_2026-11-23_2a90
+    event: claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#124
+    sha256: 8c625c59b26e605b1618a3b140a0279836d0afd30c21bb91d361f98ba5c0388b
+  - finding: f_2026-11-23_b508
+    event: claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#126
+    sha256: 3ebab456ad0b15faaacd4d301798040e792bb5bccfdaa6ef4aa7bbebb16856fd
+  - finding: f_2026-11-23_233c
+    event: claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#138
+    sha256: 844886930c7b302ce684d96133c0ea5288cdb39829d691663d3aa9ddaf0f2564
+  - finding: f_2026-11-23_d06c
+    event: claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#143
+    sha256: 3e41915cd4e04df8e67a1d326df8d01488d6832d1610ebefbb3da3dfda9511f8
+  - finding: f_2026-11-23_6222
+    event: claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#145
+    sha256: 3438215c652d9efcfcfc2a4a4d198265dfaf5f77552a5c6ff7a4bb9d024a7dc4
+artifact:
+  kind: instruction
+  path: CLAUDE.md
+exposure:
+  any:
+    - commandKind: check
+    - commandKind: git-write
+    - commandKind: install
+recurrence:
+  detector: masked-failure
+  match: {}
+stopped_when:
+  min_exposed: 5
+  max_recurrences: 0
+baseline:
+  measured: 2026-11-23
+  sessions: 1
+  exposed_sessions: 1
+  sessions_with_recurrence: 1
+  recurrences: 71
+  rate: 71
+  note: the one session that built Strop through M4, up to just before the hook; R-0001 was a soft
+    rule in CLAUDE.md from its middle on. The 71 include 4 findings hand-labeled false positives
+    (docs/EVAL.md).
+instruction:
+  file: CLAUDE.md
+  marker: strop:soft rule:R-0001
+promotion_attempts: []
+state: active
+history:
+  - date: 2026-11-23
+    state: active
+    note: adopted
