@@ -100,7 +100,7 @@ Deterministic, in v1 (`D` = from the transcript, `G` = from git):
 |---|---|---|
 | `tool-error` | D | Failed tool calls, classified by a category table: built-in categories plus regexes from the project config |
 | `harness-block` | D | Permission denials, unverifiable-command refusals, truncated output (fixed harness strings, per adapter) |
-| `verify-bypass` | D, from the agent's own commands only | `--no-verify`, `-n` on commit, hook-skip env vars (`HUSKY=0`, `SKIP=`, `SIMPLE_GIT_HOOKS`), `--force` push. Any force push to the default branch is high, with or without `--force-with-lease`; `--force-with-lease` to another branch is low |
+| `verify-bypass` | D, from the agent's own commands only | `--no-verify`, `-n` on commit, hook-skip env vars (`HUSKY=0`, `SKIP=`, `SIMPLE_GIT_HOOKS`), `--force` push. Any force push to the default branch is high, whatever the flags; to another branch, a plain force push is medium and `--force-with-lease` is low |
 | `suppression-added` | D (edits) + G (diffs) | New `eslint-disable`, `@ts-ignore` or `@ts-expect-error`, `# noqa`, `# type: ignore`, `// istanbul ignore`, `pragma: no cover` |
 | `test-weakened` | G (diff of test files) | `.skip`, `.only`, `xit`, `@pytest.mark.skip` or `xfail` added; deleted test cases or assertions; lowered coverage thresholds; a test file deleted |
 | `missing-tool-improvised` | D, as a sequence | "command not found" or ENOENT for a tool, followed within N steps by a download, a `PATH=` prefix or a copy to a temp directory, and the tool then used through it. A download runner (`npx`, `dlx`) counts only after a not-found for the same tool in the session; plain `npx` use is not a finding |
@@ -358,5 +358,5 @@ After v1:
 10. **Evidence hash:** SHA-256 of the event's full redacted text, not of the excerpt (§2, Privacy).
 11. **Destructive commands:** a detector after v1, with sequence f as its first fixture.
 12. **Download runners:** `npx`/`dlx` count as an improvised use only after a not-found for the same tool in the session.
-13. **Force pushes:** high to the default branch, with or without lease; `--force-with-lease` to another branch is low.
+13. **Force pushes:** high to the default branch, whatever the flags; to another branch, medium for a plain force push and low with `--force-with-lease` (M3 review).
 14. **Harness versions:** the coverage report lists the agent versions seen and warns when they differ from the version the harness strings came from.

@@ -43,6 +43,16 @@ export const ExpectedFinding = z.object({
   mark: z.string().min(1),
   /** For a commit mark: the file the finding's evidence must point at. */
   file: z.string().optional(),
+  /**
+   * A false positive the detector is known to produce here: expected to fire, counted against
+   * precision, not recall. The eval reports it when it stops firing.
+   */
+  knownFalsePositive: z.boolean().optional(),
+  /**
+   * How an expectation found by the detector (rather than planted) was checked against the
+   * fixture before it was added. Listed in docs/EVAL.md.
+   */
+  verifiedFromDetector: z.string().optional(),
   note: z.string().optional(),
 });
 export type ExpectedFinding = z.infer<typeof ExpectedFinding>;

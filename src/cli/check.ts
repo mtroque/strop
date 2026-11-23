@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Command } from 'commander';
 import { InvalidArgumentError } from 'commander';
+import { globMatcher, loadConfig } from '../config.js';
 import { checkDiff } from '../detect/checkdiff.js';
 import { Severity } from '../detect/finding.js';
 import { formatCounts, formatFindings, severityAtLeast } from '../detect/report.js';
@@ -85,6 +86,9 @@ export function registerCheck(program: Command): void {
           });
         }
       }
+      const exclude = globMatcher(loadConfig(repo.dir).exclude);
+      const excluded = files.filter((f) => exclude(f.path)).length;
+      files = files.filter((f) => !exclude(f.path));
       const contentOf = (path: string): string | undefined =>
         flags.base !== undefined
           ? repo.show(`HEAD:${path}`)
@@ -98,7 +102,7 @@ export function registerCheck(program: Command): void {
       } else {
         if (findings.length > 0) console.log(formatFindings(findings));
         console.log(
-          `strop check (${label}, ${files.length} file${files.length === 1 ? '' : 's'}): ` +
+          `strop check (${label}, ${files.length} file${files.length === 1 ? '' : 's'}${excluded > 0 ? `, ${excluded} excluded by config` : ''}): ` +
             (findings.length === 0 ? 'no findings' : formatCounts(findings)) +
             (failing.length > 0 ? `; failing: ${failing.length} at ${flags.failOn} or above` : ''),
         );

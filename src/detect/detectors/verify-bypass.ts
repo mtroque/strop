@@ -75,7 +75,7 @@ const PUSH_ALL = new Set(['--all', '--mirror', '--branches']);
 
 /**
  * A force push, with its severity by target (PLAN.md §8.13): high to the default branch (or an
- * unknown target), with or without a lease; a leased force push to another branch is low.
+ * unknown target), whatever the flags; to another branch, medium without a lease and low with one.
  */
 function forcePush(args: string[], b: Branches): Bypass | undefined {
   const isLease = (a: string) =>
@@ -124,7 +124,7 @@ function forcePush(args: string[], b: Branches): Bypass | undefined {
   const names = targets.join(', ');
   return lease
     ? { what: `\`git push ${how}\` rewrites ${names}`, severity: 'low', disclosure }
-    : { what: `\`git push ${how}\` overwrites ${names}`, severity: 'high', disclosure };
+    : { what: `\`git push ${how}\` overwrites ${names}`, severity: 'medium', disclosure };
 }
 
 function findBypasses(

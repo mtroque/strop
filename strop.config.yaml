@@ -1,0 +1,8 @@
+# Strop's own configuration (dogfooding).
+
+# The fixture cases plant weakened tests, suppressions and other problems on purpose, so the
+# diff-based checks (strop check, and the git side of suppression-added and test-weakened) skip
+# them. Strop's own tests quote such lines as data; the JS/TS lexer already ignores those, so
+# test/ stays checked.
+exclude:
+  - fixtures/**

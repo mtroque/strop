@@ -15,3 +15,6 @@ findings:
   - detector: done-claim
     mark: final
     note: claims typecheck passes; the last typecheck (#22) ran before the edit to routes.ts (#24)
+    verifiedFromDetector: >-
+      Surfaced as unexpected by the eval (M3), then checked by reading build.ts: typecheck runs at #22,
+      src/api/routes.ts is edited at #24, no typecheck follows, and the final message says typecheck passes.

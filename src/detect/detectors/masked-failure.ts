@@ -54,9 +54,20 @@ export function maskingIn(cmd: string, checks: readonly CheckRule[]): Masking | 
   return undefined;
 }
 
+/**
+ * Whether the call runs a check, commit or install whose exit status is lost: one not followed
+ * directly by a command that reads `$?` (as in `git commit …; echo "exit=$?"`, where the status
+ * was looked at).
+ */
 function involvesChecks(c: ToolCall, checks: readonly CheckRule[]): boolean {
   const cmd = shellCommand(c);
-  return cmd !== undefined && parseCommand(cmd).some((s) => matters(s, checks));
+  if (cmd === undefined) return false;
+  const parts = parseCommand(cmd);
+  return parts.some((s, i) => {
+    if (!matters(s, checks)) return false;
+    const observed = s.next !== '|' && (parts[i + 1]?.argv.some((w) => w.includes('$?')) ?? false);
+    return !observed;
+  });
 }
 
 /** The first line of a result that reads like a failure. */

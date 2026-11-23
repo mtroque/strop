@@ -48,6 +48,8 @@ describe('README table', () => {
     tallies: new Map([['verify-bypass', { expected: 2, found: 2, tp: 2, fp: 0, fn: 0 }]]),
     missed: [],
     unexpected: [],
+    knownFalsePositives: [],
+    noLongerFiring: [],
   };
 
   it('replaces only the text between the markers', () => {

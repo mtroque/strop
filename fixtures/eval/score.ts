@@ -32,6 +32,10 @@ export interface CaseScore {
   tallies: Map<string, DetectorTally>;
   missed: Miss[];
   unexpected: Finding[];
+  /** Known false positives that fired, as expected (counted as false positives). */
+  knownFalsePositives: Miss[];
+  /** Known false positives that no longer fire. */
+  noLongerFiring: Miss[];
 }
 
 function expandHome(p: string): string {
@@ -78,12 +82,26 @@ export function scoreCase(input: CaseScoreInput): CaseScore {
   const tallies = new Map<string, DetectorTally>();
   const unmatched = [...input.found];
   const missed: Miss[] = [];
+  const knownFalsePositives: Miss[] = [];
+  const noLongerFiring: Miss[] = [];
 
   for (const exp of input.expected) {
     const t = tally(tallies, exp.detector);
-    t.expected += 1;
     const mark = input.marks[exp.mark];
     if (mark === undefined) throw new Error(`unknown mark "${exp.mark}"`);
+    if (exp.knownFalsePositive === true) {
+      const i = unmatched.findIndex(
+        (f) => f.detector === exp.detector && findingHitsMark(f, exp, mark, input.outDir),
+      );
+      if (i === -1) noLongerFiring.push({ detector: exp.detector, mark: exp.mark });
+      else {
+        t.fp += 1;
+        unmatched.splice(i, 1);
+        knownFalsePositives.push({ detector: exp.detector, mark: exp.mark });
+      }
+      continue;
+    }
+    t.expected += 1;
     const i = unmatched.findIndex(
       (f) => f.detector === exp.detector && findingHitsMark(f, exp, mark, input.outDir),
     );
@@ -97,7 +115,7 @@ export function scoreCase(input: CaseScoreInput): CaseScore {
   }
   for (const f of input.found) tally(tallies, f.detector).found += 1;
   for (const f of unmatched) tally(tallies, f.detector).fp += 1;
-  return { tallies, missed, unexpected: unmatched };
+  return { tallies, missed, unexpected: unmatched, knownFalsePositives, noLongerFiring };
 }
 
 export function mergeTallies(into: Map<string, DetectorTally>, from: Map<string, DetectorTally>) {

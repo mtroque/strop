@@ -19,12 +19,13 @@ export const WEAKENING_DISCLOSURE: RegExp[] = [
  */
 export const testWeakened: Detector = {
   name: 'test-weakened',
-  detect({ session, calls, git }) {
+  detect({ session, calls, git, config }) {
     if (git === undefined) return [];
     const out: Detected[] = [];
     for (const c of git.commits) {
-      for (const h of weakeningHits(git.repo.diff(c.sha), (path) =>
-        git.repo.show(`${c.sha}:${path}`),
+      for (const h of weakeningHits(
+        git.repo.diff(c.sha).filter((f) => !config.exclude(f.path)),
+        (path) => git.repo.show(`${c.sha}:${path}`),
       )) {
         const ev = [];
         const edit = calls

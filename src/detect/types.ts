@@ -23,6 +23,8 @@ export interface DetectConfig {
   checks: CheckRule[];
   /** Commits after a session's commit within which a fix by someone else counts (merged-gap). */
   fixWindow: number;
+  /** Repo paths the diff-based checks skip (config `exclude`). */
+  exclude: (path: string) => boolean;
 }
 
 export const DEFAULT_DETECT_CONFIG: DetectConfig = {
@@ -32,6 +34,7 @@ export const DEFAULT_DETECT_CONFIG: DetectConfig = {
   defaultBranch: 'main',
   checks: [],
   fixWindow: 5,
+  exclude: () => false,
 };
 
 /** Git facts about one session: its repo and the commits linked to it. */
