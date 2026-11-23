@@ -138,7 +138,7 @@ For each finding cluster, `strop propose` walks the ladder from the top and stop
 - `propose` writes proposals to `.strop/proposals/<id>/` (a description, the evidence, the generated files and a unified diff for the target project).
 - `strop approve <id>` moves it into the registry as a rule with `status: active`.
 - `strop apply <id>` shows the diff and writes it only after confirmation, or the user applies it by hand.
-- `strop adopt` registers an instruction-file rule written by hand (it already carries a `strop:soft` marker) as a rung-5 rule with evidence, so it can be measured and promoted. `strop propose --promote <rule>` proposes a harder rung for an existing rule; the rule keeps its id, evidence and baseline.
+- `strop adopt` registers an instruction-file rule written by hand (it already carries a `strop:soft` marker) as a rung-5 rule with evidence, so it can be measured and promoted. `strop propose --promote <rule>` proposes a harder rung for an existing rule; the rule keeps its id, evidence and baseline. `strop propose --refresh <rule>` regenerates a rule's files at its rung from the current templates, as a proposal to review and apply like any other.
 - `strop baseline <rule>` records the rule's recurrence rate per exposed session before its check lands, for M5 to compare against.
 - Nothing is ever written outside `.strop/` without `apply` and a confirmation.
 
