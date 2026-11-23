@@ -1,0 +1,8 @@
+node_modules/
+dist/
+coverage/
+fixtures/out/
+.strop/findings/
+.strop/proposals/
+*.log
+.DS_Store

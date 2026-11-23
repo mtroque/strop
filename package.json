@@ -1,0 +1,57 @@
+{
+  "name": "@mtroque/strop",
+  "version": "0.0.0",
+  "description": "Audits coding-agent transcripts and git history for undisclosed workarounds, proposes the strongest fix that fits, and measures whether it held.",
+  "license": "MIT",
+  "author": "mtroque",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mtroque/strop.git"
+  },
+  "private": true,
+  "type": "module",
+  "bin": {
+    "strop": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@12.15.0",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint . --max-warnings 0 && prettier --check .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "fixtures": "tsx scripts/build-fixtures.ts",
+    "eval": "tsx scripts/eval.ts",
+    "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm eval",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.2.4",
+    "@commitlint/config-conventional": "^21.2.4",
+    "@commitlint/types": "^21.2.3",
+    "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.5",
+    "@vitest/eslint-plugin": "^1.6.28",
+    "eslint": "^10.15.0",
+    "eslint-config-prettier": "^10.1.8",
+    "globals": "^17.14.0",
+    "husky": "^9.1.7",
+    "prettier": "^3.10.1",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.73.0",
+    "vitest": "^5.1.1"
+  },
+  "dependencies": {
+    "commander": "^15.1.0",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  }
+}

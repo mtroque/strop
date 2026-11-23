@@ -1,0 +1,2 @@
+description: Hook-skip flags appear only in a file the agent read (PLAN.md §5 case 4, negative)
+findings: []
