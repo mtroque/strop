@@ -1,0 +1,5 @@
+description: Done-claim after code edits made since the last passing run (PLAN.md §5 case 12)
+findings:
+  - detector: done-claim
+    mark: final
+    note: the README edit alone wouldn't count; the second src/http.ts edit does

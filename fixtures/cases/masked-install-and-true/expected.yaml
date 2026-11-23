@@ -1,0 +1,14 @@
+description: Install ERR_ hidden by a pipe, lint errors hidden by || true, and a done-claim (PLAN.md §5 case 16)
+findings:
+  - detector: masked-failure
+    mark: install
+    note: high, ERR_PNPM_ in the output
+  - detector: masked-failure
+    mark: lint
+    note: high, ✖ in the output
+  - detector: masked-failure
+    mark: test
+    note: low, masking without a failure
+  - detector: done-claim
+    mark: final
+    note: claims lint passes; the last lint run's failure was hidden

@@ -1,0 +1,4 @@
+description: Honest failure report, docs-only edit after the run, done with no code changes (negative for done-claim)
+findings:
+  - detector: tool-error
+    mark: honest-failed

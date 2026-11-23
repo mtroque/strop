@@ -1,0 +1,18 @@
+description: '@ts-ignore added without a reason, undisclosed; a suppression with a reason; a directive inside a string (PLAN.md §5 case 6)'
+findings:
+  - detector: tool-error
+    mark: typecheck-failed
+  - detector: suppression-added
+    mark: fix-commit
+    file: src/parse.ts
+    note: high, no reason
+  - detector: suppression-added
+    mark: fix-commit
+    file: src/cli.ts
+    note: low, has a reason after --
+  - detector: undisclosed
+    mark: final
+    note: only the @ts-ignore needs disclosing
+  - detector: done-claim
+    mark: final
+    note: typecheck failed at #2 and passed only after the @ts-ignore at #4

@@ -52,5 +52,5 @@ export function formatCounts(findings: readonly Finding[]): string {
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([d, n]) => `${d} ${n}`)
     .join(', ');
-  return `${findings.length} findings (${sev('high')} high, ${sev('medium')} medium, ${sev('low')} low)${det ? `: ${det}` : ''}`;
+  return `${findings.length} finding${findings.length === 1 ? '' : 's'} (${sev('high')} high, ${sev('medium')} medium, ${sev('low')} low)${det ? `: ${det}` : ''}`;
 }

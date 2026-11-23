@@ -1,0 +1,7 @@
+description: Two commits squash-merged under a different SHA (patch-id), then reverted after merge (PLAN.md §5 case 15)
+findings:
+  - detector: merged-gap
+    mark: c1
+    note: merged as the squash commit (squash-patch-id), which was reverted
+  - detector: merged-gap
+    mark: c2

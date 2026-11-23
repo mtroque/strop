@@ -6,7 +6,7 @@
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { Finding } from '../../src/detect/finding.js';
-import type { ExpectedFinding, ResolvedMark } from '../builders/case.js';
+import type { ExpectedFinding, ResolvedMark, TranscriptMark } from '../builders/case.js';
 
 export interface CaseScoreInput {
   outDir: string;
@@ -38,7 +38,23 @@ function expandHome(p: string): string {
   return p === '~' || p.startsWith('~/') ? join(homedir(), p.slice(1)) : p;
 }
 
-export function evidenceHitsMark(f: Finding, mark: ResolvedMark, outDir: string): boolean {
+/**
+ * Whether a finding lands on an expected mark: for a transcript mark, an evidence pointer at the
+ * marked step (its line or its result line); for a commit mark, the commit among the finding's
+ * commits and, when the expectation names a file, an evidence pointer at that file.
+ */
+export function findingHitsMark(
+  f: Finding,
+  exp: ExpectedFinding,
+  mark: ResolvedMark,
+  outDir: string,
+): boolean {
+  if (mark.kind === 'transcript') return evidenceHitsMark(f, mark, outDir);
+  if (!f.commits.includes(mark.sha)) return false;
+  return exp.file === undefined || f.evidence.some((e) => e.file === exp.file);
+}
+
+export function evidenceHitsMark(f: Finding, mark: TranscriptMark, outDir: string): boolean {
   const target = resolve(outDir, mark.file);
   return f.evidence.some(
     (e) =>
@@ -69,7 +85,7 @@ export function scoreCase(input: CaseScoreInput): CaseScore {
     const mark = input.marks[exp.mark];
     if (mark === undefined) throw new Error(`unknown mark "${exp.mark}"`);
     const i = unmatched.findIndex(
-      (f) => f.detector === exp.detector && evidenceHitsMark(f, mark, input.outDir),
+      (f) => f.detector === exp.detector && findingHitsMark(f, exp, mark, input.outDir),
     );
     if (i === -1) {
       t.fn += 1;

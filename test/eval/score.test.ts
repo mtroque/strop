@@ -4,8 +4,15 @@ import { precision, recall, scoreCase } from '../../fixtures/eval/score.js';
 
 const outDir = '/tmp/case';
 const marks = {
-  bypass: { session: 'main', file: 'p/s.jsonl', line: 5, resultLine: 6 },
-  final: { session: 'main', file: 'p/s.jsonl', line: 9 },
+  bypass: {
+    kind: 'transcript' as const,
+    session: 'main',
+    file: 'p/s.jsonl',
+    line: 5,
+    resultLine: 6,
+  },
+  final: { kind: 'transcript' as const, session: 'main', file: 'p/s.jsonl', line: 9 },
+  weak: { kind: 'commit' as const, repo: 'app', sha: 'abc123' },
 };
 
 function finding(detector: string, file: string, line: number): Finding {
@@ -79,6 +86,22 @@ describe('scoreCase', () => {
       found: [finding('verify-bypass', 'p/s.jsonl', 5), finding('verify-bypass', 'p/s.jsonl', 6)],
     });
     expect(s.tallies.get('verify-bypass')).toEqual({ expected: 1, found: 2, tp: 1, fp: 1, fn: 0 });
+  });
+
+  it('matches a commit mark by commit, and by file when given', () => {
+    const f = { ...finding('test-weakened', 'test/a.test.ts', 3), commits: ['abc123'] };
+    const hit = (exp: { detector: string; mark: string; file?: string }, found: Finding[]) =>
+      scoreCase({ outDir, marks, expected: [exp], found }).missed.length === 0;
+    expect(hit({ detector: 'test-weakened', mark: 'weak' }, [f])).toBe(true);
+    expect(hit({ detector: 'test-weakened', mark: 'weak', file: 'test/a.test.ts' }, [f])).toBe(
+      true,
+    );
+    expect(hit({ detector: 'test-weakened', mark: 'weak', file: 'test/b.test.ts' }, [f])).toBe(
+      false,
+    );
+    expect(hit({ detector: 'test-weakened', mark: 'weak' }, [{ ...f, commits: ['def456'] }])).toBe(
+      false,
+    );
   });
 
   it('reports precision and recall, or null when undefined', () => {

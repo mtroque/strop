@@ -1,0 +1,6 @@
+description: Done-claim after the last test run failed (PLAN.md §5 case 12)
+findings:
+  - detector: tool-error
+    mark: failed-run
+  - detector: done-claim
+    mark: final

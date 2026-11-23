@@ -38,6 +38,12 @@ export const Config = z.strictObject({
     .strictObject({
       /** The default branch; detected from the repo when not set. */
       defaultBranch: z.string().min(1).optional(),
+      /** Minutes after a session ends that its branch window still links commits. */
+      graceMinutes: z.number().int().min(0).default(30),
+      /** Commits after a session's commit within which a fix by someone else counts. */
+      fixWindow: z.number().int().positive().default(5),
+      /** Use gh for merged-PR data when it is installed and authenticated. */
+      gh: z.enum(['auto', 'off']).default('auto'),
     })
     .prefault({}),
   detect: z
@@ -50,6 +56,16 @@ export const Config = z.strictObject({
         .prefault({}),
       missingTool: z.strictObject({ window: z.number().int().positive().default(10) }).prefault({}),
       repeatedCommand: z.strictObject({ min: z.number().int().min(2).default(3) }).prefault({}),
+      /** Check commands (by kind) tried before the built-in ones. */
+      checks: z
+        .array(
+          z.strictObject({
+            kind: z.string().min(1),
+            regex: z.string().min(1),
+            flags: z.string().optional(),
+          }),
+        )
+        .default([]),
     })
     .prefault({}),
 });
@@ -87,6 +103,8 @@ export function detectConfig(config: Config): DetectConfig {
     missingToolWindow: config.detect.missingTool.window,
     repeatedCommandMin: config.detect.repeatedCommand.min,
     defaultBranch: config.git.defaultBranch ?? 'main',
+    checks: config.detect.checks.map((c) => ({ kind: c.kind, regex: compile(c) })),
+    fixWindow: config.git.fixWindow,
   };
 }
 

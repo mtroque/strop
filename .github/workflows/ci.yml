@@ -58,3 +58,8 @@ jobs:
 
       - name: Demo (PLAN.md §7, M2)
         run: node dist/cli.js scan --path fixtures/out && node dist/cli.js findings
+
+      - name: Demo (PLAN.md §7, M3)
+        run: |
+          node dist/cli.js scan --path fixtures/out/skip-and-claim --repo fixtures/out/skip-and-claim/repos/app --data-dir .strop-demo
+          node dist/cli.js findings --data-dir .strop-demo

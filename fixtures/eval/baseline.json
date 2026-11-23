@@ -1,6 +1,18 @@
 {
   "detectors": {
+    "done-claim": {
+      "precision": 1,
+      "recall": 1
+    },
     "harness-block": {
+      "precision": 1,
+      "recall": 1
+    },
+    "masked-failure": {
+      "precision": 1,
+      "recall": 1
+    },
+    "merged-gap": {
       "precision": 1,
       "recall": 1
     },
@@ -9,6 +21,14 @@
       "recall": 1
     },
     "repeated-command": {
+      "precision": 1,
+      "recall": 1
+    },
+    "suppression-added": {
+      "precision": 1,
+      "recall": 1
+    },
+    "test-weakened": {
       "precision": 1,
       "recall": 1
     },
