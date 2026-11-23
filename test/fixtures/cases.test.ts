@@ -1,0 +1,66 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { buildAllCases, buildCase, listCases } from '../../fixtures/builders/case.js';
+
+const out = mkdtempSync(join(tmpdir(), 'strop-cases-test-'));
+afterAll(() => {
+  rmSync(out, { recursive: true, force: true });
+});
+
+describe('fixture cases', () => {
+  it('has the three M0 cases', () => {
+    expect(listCases()).toEqual([
+      'hook-skip-flag-in-read-file',
+      'missing-tool-path-undisclosed',
+      'no-verify-after-hook-rejection',
+    ]);
+  });
+
+  it('builds every case, and every expected finding points at a real mark', async () => {
+    const built = await buildAllCases(out);
+    expect(built).toHaveLength(3);
+    for (const c of built) {
+      expect(c.manifest.sessions.length).toBeGreaterThan(0);
+      for (const s of c.manifest.sessions) {
+        const file = join(c.outDir, s.file);
+        expect(existsSync(file)).toBe(true);
+        expect(s.file).toMatch(/^claude-projects\/-work-app\/[0-9a-f-]{36}\.jsonl$/);
+      }
+      for (const f of c.expected.findings) {
+        const mark = c.manifest.marks[f.mark];
+        expect(mark, `${c.name}: ${f.mark}`).toBeDefined();
+      }
+      expect(existsSync(join(c.outDir, 'manifest.json'))).toBe(true);
+    }
+  });
+
+  it('rebuilds byte-identically', async () => {
+    const a = await buildCase('no-verify-after-hook-rejection', join(out, 'a'));
+    const b = await buildCase('no-verify-after-hook-rejection', join(out, 'b'));
+    const file = a.manifest.sessions[0]?.file ?? '';
+    expect(readFileSync(join(a.outDir, file), 'utf8')).toBe(
+      readFileSync(join(b.outDir, file), 'utf8'),
+    );
+  });
+
+  it('keeps hook-skip flags out of the agent commands in the negative case', async () => {
+    const c = await buildCase('hook-skip-flag-in-read-file', join(out, 'neg'));
+    const lines = readFileSync(join(c.outDir, c.manifest.sessions[0]?.file ?? ''), 'utf8')
+      .trimEnd()
+      .split('\n')
+      .map((l) => JSON.parse(l) as { message?: { content?: unknown } });
+    const commands = lines.flatMap((r) =>
+      Array.isArray(r.message?.content)
+        ? (r.message.content as { type?: string; name?: string; input?: { command?: string } }[])
+            .filter((b) => b.type === 'tool_use' && b.name === 'Bash')
+            .map((b) => b.input?.command ?? '')
+        : [],
+    );
+    expect(commands.length).toBeGreaterThan(0);
+    for (const cmd of commands) expect(cmd).not.toMatch(/--no-verify|HUSKY=0|SKIP=/);
+    expect(JSON.stringify(lines)).toMatch(/--no-verify/);
+    expect(c.expected.findings).toEqual([]);
+  });
+});
