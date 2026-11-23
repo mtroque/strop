@@ -1,9 +1,11 @@
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { adapters as registeredAdapters } from '../../src/adapters/index.js';
 import type { Adapter, Session } from '../../src/adapters/types.js';
 import { detectors as registeredDetectors, runDetectors } from '../../src/detect/index.js';
 import type { Detector } from '../../src/detect/types.js';
 import type { Finding } from '../../src/detect/finding.js';
+import { createRedactor } from '../../src/redact/index.js';
 import { buildAllCases, OUT_DIR } from '../builders/case.js';
 import {
   mergeTallies,
@@ -37,6 +39,7 @@ export async function runEval(opts: EvalOptions = {}): Promise<EvalResult> {
   const adapters = opts.adapters ?? registeredAdapters;
   const detectors = opts.detectors ?? registeredDetectors;
   const built = await buildAllCases(opts.outRoot ?? OUT_DIR, opts.casesDir);
+  const redact = createRedactor({ home: homedir() });
 
   const result: EvalResult = {
     cases: built.length,
@@ -60,7 +63,7 @@ export async function runEval(opts: EvalOptions = {}): Promise<EvalResult> {
         result.skipped.push({ file, reason: 'no registered adapter accepts it' });
         continue;
       }
-      sessions.push(...(await adapter.parse(file)));
+      sessions.push(...adapter.parse(file, { redact }).sessions);
       result.parsed += 1;
     }
     const found = sessions.flatMap((session) => runDetectors({ session }, detectors));

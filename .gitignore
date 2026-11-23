@@ -6,3 +6,5 @@ fixtures/out/
 .strop/proposals/
 *.log
 .DS_Store
+.strop/sessions/
+.strop/scan.json

@@ -49,3 +49,6 @@ jobs:
 
       - name: Demo (PLAN.md §7, M0)
         run: node dist/cli.js --version
+
+      - name: Demo (PLAN.md §7, M1)
+        run: node dist/cli.js scan --path fixtures/out && node dist/cli.js digest dac1c98a

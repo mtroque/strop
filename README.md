@@ -1,6 +1,6 @@
 # Strop
 
-> **Status: in development, milestone M0 (skeleton).** Only `strop --version` runs so far. This README describes the intended v1; see `docs/PLAN.md`.
+> **Status: in development, milestone M1.** `strop scan` (Claude Code transcripts, redaction, coverage report) and `strop digest` run so far; detectors come next. This README describes the intended v1; see `docs/PLAN.md`.
 
 Strop reads your coding agents' session transcripts and your git history, and finds the problems that never got reported:
 

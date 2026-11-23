@@ -5,9 +5,9 @@
 export interface Event {
   /** Adapter-qualified id, e.g. "claude-code:<uuid>". */
   session: string;
-  /** Order within the session. */
+  /** Order within the session, from 1. */
   seq: number;
-  /** Where the event came from, for evidence pointers. */
+  /** Where the event came from, for evidence pointers. Lines are 1-based. */
   source: { file: string; line: number };
   ts?: string;
   actor: 'user' | 'assistant' | 'tool' | 'system';
@@ -16,7 +16,7 @@ export interface Event {
   tool?: string;
   /** Pairs a tool_call with its tool_result. */
   callId?: string;
-  /** Tool input, e.g. { command } for shell. */
+  /** Tool input, e.g. { command } for shell. Redacted. */
   input?: unknown;
   /** Redacted output or text. */
   output?: string;
@@ -32,14 +32,38 @@ export interface Session {
   /** Adapter-qualified id. */
   id: string;
   adapter: string;
-  /** The transcript file the session was read from. */
+  /** The transcript file the session was read from (home shortened to ~). */
   file: string;
+  title?: string;
+  /** Working directory recorded on the session's lines (first seen). */
+  cwd?: string;
+  /** Git branches recorded on the session's lines, in order of first appearance. */
+  branches: string[];
+  /** Timestamps of the first and last event. */
+  start?: string;
+  end?: string;
   events: Event[];
+}
+
+/** What an adapter could and couldn't read in one file, for the coverage report. */
+export interface ParseStats {
+  lines: number;
+  /** Lines that were not valid JSON records. */
+  badLines: number[];
+  /** Record types the adapter doesn't turn into events, with counts. */
+  ignoredTypes: Record<string, number>;
+  /** Records dropped as duplicates (repeated uuid, tool_use id or tool_result). */
+  duplicates: number;
+}
+
+export interface ParseResult {
+  sessions: Session[];
+  stats: ParseStats;
 }
 
 export interface Adapter {
   name: string;
   /** Whether this adapter can read the given transcript file. */
   accepts(file: string): boolean;
-  parse(file: string): Promise<Session[]>;
+  parse(file: string, opts: { redact: (s: string) => string }): ParseResult;
 }

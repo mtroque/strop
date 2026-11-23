@@ -11,12 +11,17 @@
  * fixed step, so rebuilding a case gives byte-identical files.
  */
 import { createHash } from 'node:crypto';
+import { projectDirName } from '../../src/adapters/claude-code/locate.js';
+
+export { projectDirName };
 
 export interface SessionOptions {
   /** Name unique within a case; seeds the session id. */
   name: string;
   /** Overrides the derived session id. */
   id?: string;
+  /** Seed for the derived session id (defaults to the name). */
+  seed?: string;
   cwd?: string;
   branch?: string;
   /** ISO timestamp of the first record. */
@@ -30,6 +35,8 @@ export interface SessionOptions {
 interface StepOptions {
   /** Names this step so expected.yaml can refer to it. Unique within a case. */
   mark?: string;
+  /** Marks the step's records as subagent (sidechain) work. */
+  sidechain?: boolean;
 }
 
 export interface ShellOptions extends StepOptions {
@@ -41,6 +48,8 @@ export interface ShellOptions extends StepOptions {
 export interface ToolResultOptions extends StepOptions {
   out?: string;
   isError?: boolean;
+  /** Write the result content as a list of text blocks instead of a string. */
+  asBlocks?: boolean;
 }
 
 /** Where a marked step landed in the transcript file. Lines are 1-based. */
@@ -78,11 +87,6 @@ export function seededUuid(seed: string): string {
   ].join('-');
 }
 
-/** Claude Code's project directory name for a working directory. */
-export function projectDirName(cwd: string): string {
-  return cwd.replace(/[^a-zA-Z0-9]/g, '-');
-}
-
 export class SessionBuilder {
   readonly name: string;
   readonly id: string;
@@ -91,14 +95,14 @@ export class SessionBuilder {
   private readonly start: number;
   private readonly stepMs: number;
   private readonly version: string;
-  private readonly records: JsonRecord[] = [];
+  private readonly records: (JsonRecord | string)[] = [];
   private readonly markMap = new Map<string, MarkLocation>();
   private counter = 0;
   private lastUuid: string | null = null;
 
   constructor(opts: SessionOptions) {
     this.name = opts.name;
-    this.id = opts.id ?? seededUuid(`session:${opts.name}`);
+    this.id = opts.id ?? seededUuid(`session:${opts.seed ?? opts.name}`);
     this.cwd = opts.cwd ?? DEFAULTS.cwd;
     this.branch = opts.branch ?? DEFAULTS.branch;
     this.start = Date.parse(opts.start ?? DEFAULTS.start);
@@ -109,17 +113,27 @@ export class SessionBuilder {
 
   /** A user prompt. */
   user(text: string, opts: StepOptions = {}): this {
-    const line = this.push('user', { message: { role: 'user', content: text } });
+    const line = this.push('user', { message: { role: 'user', content: text } }, opts.sidechain);
     this.setMark(opts.mark, { session: this.name, line });
     return this;
   }
 
   /** An assistant text message. */
   assistant(text: string, opts: StepOptions = {}): this {
-    const line = this.push('assistant', {
-      message: this.assistantMessage([{ type: 'text', text }]),
-    });
+    const line = this.push(
+      'assistant',
+      { message: this.assistantMessage([{ type: 'text', text }]) },
+      opts.sidechain,
+    );
     this.setMark(opts.mark, { session: this.name, line });
+    return this;
+  }
+
+  /** An assistant thinking block (not turned into an event by the adapter). */
+  thinking(text: string): this {
+    this.push('assistant', {
+      message: this.assistantMessage([{ type: 'thinking', thinking: text, signature: 'sig' }]),
+    });
     return this;
   }
 
@@ -134,6 +148,7 @@ export class SessionBuilder {
       out: content,
       isError: exit !== 0,
       ...(opts.mark !== undefined ? { mark: opts.mark } : {}),
+      ...(opts.sidechain !== undefined ? { sidechain: opts.sidechain } : {}),
     });
   }
 
@@ -167,19 +182,23 @@ export class SessionBuilder {
   /** Any tool call followed by its result. */
   tool(name: string, input: JsonRecord, result: ToolResultOptions = {}): this {
     const toolUseId = `toolu_${digest(`${this.id}:tool:${this.counter}`).slice(0, 24)}`;
-    const line = this.push('assistant', {
-      message: this.assistantMessage([{ type: 'tool_use', id: toolUseId, name, input }]),
-    });
+    const line = this.push(
+      'assistant',
+      { message: this.assistantMessage([{ type: 'tool_use', id: toolUseId, name, input }]) },
+      result.sidechain,
+    );
+    const out = result.out ?? '';
     const block: JsonRecord = {
       tool_use_id: toolUseId,
       type: 'tool_result',
-      content: result.out ?? '',
+      content: result.asBlocks === true ? [{ type: 'text', text: out }] : out,
     };
     if (result.isError === true) block['is_error'] = true;
-    const resultLine = this.push('user', {
-      message: { role: 'user', content: [block] },
-      toolUseResult: result.out ?? '',
-    });
+    const resultLine = this.push(
+      'user',
+      { message: { role: 'user', content: [block] }, toolUseResult: out },
+      result.sidechain,
+    );
     this.setMark(result.mark, { session: this.name, line, resultLine });
     return this;
   }
@@ -187,6 +206,21 @@ export class SessionBuilder {
   /** A summary record, as Claude Code writes after compaction or for titles. */
   summary(text: string): this {
     this.records.push({ type: 'summary', summary: text, leafUuid: this.lastUuid });
+    return this;
+  }
+
+  /** An ai-title record. */
+  aiTitle(title: string): this {
+    this.records.push({ type: 'ai-title', aiTitle: title, sessionId: this.id });
+    return this;
+  }
+
+  /**
+   * A line written as given: a record object, or a raw string (for malformed lines). Returns the
+   * builder; the line is not marked.
+   */
+  raw(record: JsonRecord | string): this {
+    this.records.push(record);
     return this;
   }
 
@@ -201,7 +235,9 @@ export class SessionBuilder {
   }
 
   toJsonl(): string {
-    return this.records.map((r) => JSON.stringify(r)).join('\n') + '\n';
+    return (
+      this.records.map((r) => (typeof r === 'string' ? r : JSON.stringify(r))).join('\n') + '\n'
+    );
   }
 
   private assistantMessage(content: JsonRecord[]): JsonRecord {
@@ -218,12 +254,12 @@ export class SessionBuilder {
   }
 
   /** Appends a conversation record and returns its 1-based line number. */
-  private push(type: 'user' | 'assistant', body: JsonRecord): number {
+  private push(type: 'user' | 'assistant', body: JsonRecord, sidechain = false): number {
     const uuid = seededUuid(`${this.id}:record:${this.counter}`);
     const timestamp = new Date(this.start + this.counter * this.stepMs).toISOString();
     this.records.push({
       parentUuid: this.lastUuid,
-      isSidechain: false,
+      isSidechain: sidechain,
       userType: 'external',
       cwd: this.cwd,
       sessionId: this.id,
