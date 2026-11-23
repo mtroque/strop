@@ -8,6 +8,8 @@ import { Severity } from '../detect/finding.js';
 import { detectAll, detectors } from '../detect/index.js';
 import { formatCounts, formatFindings, severityAtLeast } from '../detect/report.js';
 import { applyEvidenceMode, writeFindings } from '../detect/store.js';
+import { gitLookup } from '../git/context.js';
+import { readLinks } from '../git/store.js';
 import { sessionsDir } from '../scan/store.js';
 
 interface FindingsFlags {
@@ -70,7 +72,15 @@ export function registerFindings(program: Command): void {
       if (sessions.length === 0)
         cmd.error(`error: no scanned sessions in ${dataDir}; run \`strop scan\` first`);
 
-      const all = applyEvidenceMode(detectAll(sessions, detectConfig(config)), config.evidence);
+      const links = readLinks(dataDir);
+      const detect = detectConfig(config);
+      if (links !== undefined && config.git.defaultBranch === undefined) {
+        detect.defaultBranch = links.defaultBranch;
+      }
+      const all = applyEvidenceMode(
+        detectAll(sessions, detect, detectors, gitLookup(links)),
+        config.evidence,
+      );
       const date = new Date().toISOString().slice(0, 10);
       const file = writeFindings(dataDir, date, all);
 
@@ -91,6 +101,12 @@ export function registerFindings(program: Command): void {
       console.log('');
       const filtered = shown.length < all.length ? `; ${shown.length} shown` : '';
       console.log(`${formatCounts(all)}${filtered}`);
-      console.log(`sessions ${sessions.length}; wrote ${relative(process.cwd(), file) || file}`);
+      const git =
+        links === undefined
+          ? 'no git links (scan without a repo)'
+          : `git ${Object.values(links.sessions).flat().length} linked commits`;
+      console.log(
+        `sessions ${sessions.length}; ${git}; wrote ${relative(process.cwd(), file) || file}`,
+      );
     });
 }

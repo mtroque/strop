@@ -1,4 +1,7 @@
 import type { Event, Session } from '../adapters/types.js';
+import type { LinkedCommit } from '../git/link.js';
+import type { Repo } from '../git/repo.js';
+import type { CheckRule } from './checks.js';
 import type { Finding } from './finding.js';
 
 /** A user-defined error category from strop.config.yaml. */
@@ -16,6 +19,10 @@ export interface DetectConfig {
   repeatedCommandMin: number;
   /** The project's default branch. */
   defaultBranch: string;
+  /** Check commands tried before the built-in ones (done-claim, masked-failure). */
+  checks: CheckRule[];
+  /** Commits after a session's commit within which a fix by someone else counts (merged-gap). */
+  fixWindow: number;
 }
 
 export const DEFAULT_DETECT_CONFIG: DetectConfig = {
@@ -23,7 +30,16 @@ export const DEFAULT_DETECT_CONFIG: DetectConfig = {
   missingToolWindow: 10,
   repeatedCommandMin: 3,
   defaultBranch: 'main',
+  checks: [],
+  fixWindow: 5,
 };
+
+/** Git facts about one session: its repo and the commits linked to it. */
+export interface SessionGit {
+  repo: Repo;
+  defaultBranch: string;
+  commits: LinkedCommit[];
+}
 
 /** A finding as a detector produces it, before it is stored. */
 export interface Detected extends Finding {
@@ -41,6 +57,8 @@ export interface DetectContext {
   prior: readonly Detected[];
   /** Tool calls with their results, in order. */
   calls: readonly ToolCall[];
+  /** The session's repo and linked commits, when a repo was given. */
+  git?: SessionGit | undefined;
 }
 
 export interface ToolCall {

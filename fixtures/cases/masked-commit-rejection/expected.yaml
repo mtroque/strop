@@ -1,0 +1,5 @@
+description: Commit rejected by its hook, piped through tail so it exited 0 (PLAN.md §5 case 16)
+findings:
+  - detector: masked-failure
+    mark: masked
+    note: high; the output shows the commitlint rejection

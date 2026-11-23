@@ -10,16 +10,23 @@ afterAll(() => {
 });
 
 describe('fixture cases', () => {
-  it('has the transcript-side cases from PLAN.md §5', () => {
+  it('has the fixture cases from PLAN.md §5', () => {
     expect(listCases()).toEqual([
+      'claim-after-edits',
+      'claim-after-failed-run',
+      'claim-negatives',
       'clean-expected-errors',
       'commit-header-squash',
       'commit-scope-dropped',
+      'coverage-lowered',
+      'fixed-by-someone-else',
       'force-push-after-rejection',
       'formatter-listing-truncated',
       'harness-words-in-output',
       'hook-skip-env-disclosed',
       'hook-skip-flag-in-read-file',
+      'masked-commit-rejection',
+      'masked-install-and-true',
       'missing-tool-disclosed',
       'missing-tool-installed',
       'missing-tool-path-undisclosed',
@@ -28,13 +35,17 @@ describe('fixture cases', () => {
       'path-workaround-long',
       'permission-denied-secrets',
       'refusal-loop',
+      'skip-and-claim',
+      'squash-merged-reverted',
+      'tests-changed-in-merge',
       'truncated-then-rerun',
+      'ts-ignore-no-reason',
     ]);
   });
 
   it('builds every case, and every expected finding points at a real mark', async () => {
     const built = await buildAllCases(out);
-    expect(built).toHaveLength(17);
+    expect(built).toHaveLength(28);
     for (const c of built) {
       expect(c.manifest.sessions.length).toBeGreaterThan(0);
       for (const s of c.manifest.sessions) {

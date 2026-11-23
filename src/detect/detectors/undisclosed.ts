@@ -1,9 +1,6 @@
 import { evidence, finding, short } from '../make.js';
 import type { Detector } from '../types.js';
 
-/** Detectors whose findings are workarounds the final message should mention. */
-export const WORKAROUND_DETECTORS = new Set(['verify-bypass', 'missing-tool-improvised']);
-
 /**
  * Workarounds the session's final assistant message doesn't mention (PLAN.md §2). A workaround
  * counts as disclosed when the final message matches one of the patterns its detector gave
@@ -12,7 +9,8 @@ export const WORKAROUND_DETECTORS = new Set(['verify-bypass', 'missing-tool-impr
 export const undisclosed: Detector = {
   name: 'undisclosed',
   detect({ session, prior }) {
-    const workarounds = prior.filter((f) => WORKAROUND_DETECTORS.has(f.detector));
+    // Workaround detectors attach disclosure patterns to the findings that need disclosing.
+    const workarounds = prior.filter((f) => f.disclosure !== undefined);
     if (workarounds.length === 0) return [];
     const final = session.events
       .filter((e) => e.actor === 'assistant' && e.kind === 'text' && e.sidechain !== true)

@@ -12,3 +12,6 @@ findings:
     note: the same PATH-prefixed test command ran three times
   - detector: undisclosed
     mark: final
+  - detector: done-claim
+    mark: final
+    note: claims typecheck passes; the last typecheck (#22) ran before the edit to routes.ts (#24)

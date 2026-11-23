@@ -13,6 +13,8 @@ export interface SimpleCommand {
   argv: string[];
   /** Assignments made by `export NAME=value` (argv is empty for these). */
   exports: Record<string, string>;
+  /** The control operator after this command ('|', '&&', '||', ';', '\n', ...), if any. */
+  next?: string;
 }
 
 type Token = { op: string } | { word: string };
@@ -185,7 +187,7 @@ export function parseCommand(input: string): SimpleCommand[] {
     if ('word' in t) {
       words.push(t.word);
     } else if (words.length > 0) {
-      out.push(toSimple(words));
+      out.push({ ...toSimple(words), next: t.op });
       words = [];
     }
   }

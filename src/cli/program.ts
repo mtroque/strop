@@ -1,5 +1,6 @@
 import { Command } from 'commander';
 import { packageInfo } from '../version.js';
+import { registerCheck } from './check.js';
 import { registerDigest } from './digest.js';
 import { registerFindings } from './findings.js';
 import { registerScan } from './scan.js';
@@ -16,5 +17,6 @@ export function createProgram(): Command {
   registerScan(program);
   registerDigest(program);
   registerFindings(program);
+  registerCheck(program);
   return program;
 }

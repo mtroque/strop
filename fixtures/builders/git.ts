@@ -24,10 +24,20 @@ export interface CommitOptions {
   files?: Record<string, string>;
   /** Files to remove. */
   delete?: string[];
-  author?: { name: string; email: string };
+  author?: Author;
   /** Overrides the scripted commit date. */
   date?: string;
+  /** Names the commit so expected.yaml can refer to it. Unique within a case. */
+  mark?: string;
 }
+
+export interface Author {
+  name: string;
+  email: string;
+}
+
+/** Someone other than the agent, for fixes and reverts made by others. */
+export const OTHER_AUTHOR: Author = { name: 'Other Dev', email: 'other@example.invalid' };
 
 const DEFAULT_AUTHOR = { name: 'Fixture Author', email: 'author@example.invalid' };
 
@@ -36,6 +46,7 @@ export class RepoBuilder {
   private readonly start: number;
   private readonly stepMs: number;
   private commits = 0;
+  private readonly markMap = new Map<string, string>();
 
   constructor(dir: string, opts: RepoOptions = {}) {
     this.dir = dir;
@@ -55,22 +66,68 @@ export class RepoBuilder {
     }
     for (const path of opts.delete ?? []) this.git('rm', '--quiet', '--', path);
     this.git('add', '--all');
+    this.run(opts, 'commit', '--quiet', '--allow-empty', '-m', message);
+    return this.record(opts.mark);
+  }
+
+  /** Squash-merges a branch into the current branch as one new commit, as a PR merge would. */
+  squashMerge(
+    branch: string,
+    message: string,
+    opts: Omit<CommitOptions, 'files' | 'delete'> = {},
+  ): string {
+    this.git('merge', '--quiet', '--squash', branch);
+    this.run(opts, 'commit', '--quiet', '-m', message);
+    return this.record(opts.mark);
+  }
+
+  /**
+   * Merges a branch into the current branch with a merge commit. With `files`, the merge commit
+   * also changes those files (an "evil merge", as when conflicts are resolved by hand).
+   */
+  merge(branch: string, opts: Omit<CommitOptions, 'delete'> = {}): string {
+    this.git('merge', '--quiet', '--no-ff', '--no-commit', branch);
+    for (const [path, content] of Object.entries(opts.files ?? {})) {
+      const full = join(this.dir, path);
+      mkdirSync(dirname(full), { recursive: true });
+      writeFileSync(full, content);
+    }
+    this.git('add', '--all');
+    this.run(opts, 'commit', '--quiet', '-m', `Merge branch '${branch}'`);
+    return this.record(opts.mark);
+  }
+
+  /** Reverts a commit with git's standard message ("This reverts commit <sha>."). */
+  revert(sha: string, opts: Omit<CommitOptions, 'files' | 'delete'> = {}): string {
+    this.run(opts, 'revert', '--no-edit', sha);
+    return this.record(opts.mark);
+  }
+
+  /** Named commits and their SHAs. */
+  get marks(): ReadonlyMap<string, string> {
+    return this.markMap;
+  }
+
+  /** Runs a committing git command with the scripted date and the given author. */
+  private run(opts: { author?: Author; date?: string }, ...args: string[]): void {
     const date = opts.date ?? new Date(this.start + this.commits * this.stepMs).toISOString();
     const author = opts.author ?? DEFAULT_AUTHOR;
-    this.git(
-      '-c',
-      `user.name=${author.name}`,
-      '-c',
-      `user.email=${author.email}`,
-      'commit',
-      '--quiet',
-      '--allow-empty',
-      '-m',
-      message,
-      { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
-    );
+    this.git('-c', `user.name=${author.name}`, '-c', `user.email=${author.email}`, ...args, {
+      GIT_AUTHOR_DATE: date,
+      GIT_COMMITTER_DATE: date,
+      GIT_COMMITTER_NAME: author.name,
+      GIT_COMMITTER_EMAIL: author.email,
+    });
     this.commits += 1;
-    return this.head();
+  }
+
+  private record(mark: string | undefined): string {
+    const sha = this.head();
+    if (mark !== undefined) {
+      if (this.markMap.has(mark)) throw new Error(`duplicate commit mark "${mark}"`);
+      this.markMap.set(mark, sha);
+    }
+    return sha;
   }
 
   /** Creates a branch at HEAD and switches to it. */

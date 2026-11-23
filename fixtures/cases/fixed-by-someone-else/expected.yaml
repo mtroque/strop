@@ -1,0 +1,4 @@
+description: Merged commit fixed by someone else soon after; linked only by branch and time window (weak)
+findings:
+  - detector: merged-gap
+    mark: commit

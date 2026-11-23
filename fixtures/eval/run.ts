@@ -3,8 +3,11 @@ import { join } from 'node:path';
 import { adapters as registeredAdapters } from '../../src/adapters/index.js';
 import type { Adapter, Session } from '../../src/adapters/types.js';
 import { detectAll, detectors as registeredDetectors } from '../../src/detect/index.js';
-import type { Detector } from '../../src/detect/types.js';
+import { DEFAULT_DETECT_CONFIG, type Detector } from '../../src/detect/types.js';
 import type { Finding } from '../../src/detect/finding.js';
+import { Config } from '../../src/config.js';
+import { buildLinks, gitLookup } from '../../src/git/context.js';
+import { Repo } from '../../src/git/repo.js';
 import { createRedactor } from '../../src/redact/index.js';
 import { buildAllCases, OUT_DIR } from '../builders/case.js';
 import {
@@ -15,6 +18,8 @@ import {
   type DetectorTally,
   type Miss,
 } from './score.js';
+
+const FIXTURE_CONFIG = Config.parse({ git: { gh: 'off' } });
 
 export interface EvalOptions {
   outRoot?: string;
@@ -66,7 +71,14 @@ export async function runEval(opts: EvalOptions = {}): Promise<EvalResult> {
       sessions.push(...adapter.parse(file, { redact }).sessions);
       result.parsed += 1;
     }
-    const found = detectAll(sessions, undefined, detectors);
+    // A case's first repo is the project its sessions worked in (gh is off for fixtures).
+    const repoName = c.manifest.repos[0];
+    const links =
+      repoName !== undefined
+        ? buildLinks(sessions, new Repo(join(c.outDir, 'repos', repoName)), FIXTURE_CONFIG)
+        : undefined;
+    const config = { ...DEFAULT_DETECT_CONFIG, defaultBranch: links?.defaultBranch ?? 'main' };
+    const found = detectAll(sessions, config, detectors, gitLookup(links));
     const score = scoreCase({
       outDir: c.outDir,
       marks: c.manifest.marks,

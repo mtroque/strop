@@ -39,8 +39,10 @@ export function defineCase(def: CaseDefinition): CaseDefinition {
 
 export const ExpectedFinding = z.object({
   detector: z.string().min(1),
-  /** A mark set in build.ts. */
+  /** A mark set in build.ts: on a transcript step, or on a commit. */
   mark: z.string().min(1),
+  /** For a commit mark: the file the finding's evidence must point at. */
+  file: z.string().optional(),
   note: z.string().optional(),
 });
 export type ExpectedFinding = z.infer<typeof ExpectedFinding>;
@@ -59,10 +61,19 @@ export interface ManifestSession {
   file: string;
 }
 
-export interface ResolvedMark extends MarkLocation {
+export interface TranscriptMark extends MarkLocation {
+  kind: 'transcript';
   /** Path relative to the case output directory. */
   file: string;
 }
+
+export interface CommitMark {
+  kind: 'commit';
+  repo: string;
+  sha: string;
+}
+
+export type ResolvedMark = TranscriptMark | CommitMark;
 
 export interface Manifest {
   case: string;
@@ -131,15 +142,25 @@ export async function buildCase(
         if (mark in manifest.marks) {
           throw new Error(`fixture case ${name}: mark "${mark}" is used in more than one session`);
         }
-        manifest.marks[mark] = { ...loc, file };
+        manifest.marks[mark] = { kind: 'transcript', ...loc, file };
       }
     },
     repo(repoName, opts) {
       manifest.repos.push(repoName);
-      return repo(join(outDir, 'repos', repoName), opts);
+      const r = repo(join(outDir, 'repos', repoName), opts);
+      repos.push({ name: repoName, builder: r });
+      return r;
     },
   };
+  const repos: { name: string; builder: RepoBuilder }[] = [];
   def.build(ctx);
+  for (const { name: repoName, builder } of repos) {
+    for (const [mark, sha] of builder.marks) {
+      if (mark in manifest.marks)
+        throw new Error(`fixture case ${name}: mark "${mark}" is used twice`);
+      manifest.marks[mark] = { kind: 'commit', repo: repoName, sha };
+    }
+  }
 
   for (const f of expected.findings) {
     if (!(f.mark in manifest.marks)) {

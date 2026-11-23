@@ -1,0 +1,5 @@
+description: Tests changed between the session's commit and the merge commit that brought it into main
+findings:
+  - detector: merged-gap
+    mark: commit
+    file: test/slug.test.ts

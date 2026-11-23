@@ -15,11 +15,12 @@ describe('config', () => {
       sources: { claudeCode: { paths: [] } },
       redact: { patterns: [], entropy: true },
       evidence: 'excerpts',
-      git: {},
+      git: { graceMinutes: 30, fixWindow: 5, gh: 'auto' },
       detect: {
         toolError: { categories: [] },
         missingTool: { window: 10 },
         repeatedCommand: { min: 3 },
+        checks: [],
       },
     });
   });

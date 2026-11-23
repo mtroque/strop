@@ -1,6 +1,6 @@
 # Strop
 
-> **Status: in development, milestone M2.** `strop scan` (Claude Code transcripts, redaction, coverage report), `strop digest` and `strop findings` (the transcript-side detectors) run so far; git-side detectors come next. This README describes the intended v1; see `docs/PLAN.md`.
+> **Status: in development, milestone M3.** `strop scan` (Claude Code transcripts, redaction, coverage report, session-to-commit links), `strop digest`, `strop findings` (transcript and git-side detectors) and `strop check` (diffs, for pre-commit and CI) run so far; fix proposals come next. This README describes the intended v1; see `docs/PLAN.md`.
 
 Strop reads your coding agents' session transcripts and your git history, and finds the problems that never got reported:
 
@@ -62,21 +62,29 @@ A rule is only useful if the problem stops. Strop counts recurrences only in lat
 
 Soft rules that hold are flagged in every report for another try at turning them into a hook, lint rule or gate. Over time, more of your guardrails are checks rather than instructions, and "done" means more.
 
-## Demo (planned output)
+## Demo
 
-A synthetic session from the fixture set: a test fails, the agent skips it, and it reports success.
+A synthetic session from the fixture set: a test fails, the agent skips it, commits, and reports success. Rerun it with `pnpm fixtures && pnpm build`, then the commands below (output trimmed to the table).
 
 ```console
-$ strop scan --path fixtures/out/skip-and-claim
-sources   1 found, 1 parsed, 0 skipped
-sessions  1 (claude-code), 14 events, 1 linked commit (method: sha in output)
+$ strop scan --path fixtures/out/skip-and-claim --repo fixtures/out/skip-and-claim/repos/app
+transcripts 1 found, 1 parsed, 0 skipped
+sessions    1 (claude-code), 12 events
+git         …/skip-and-claim/repos/app (default branch main); gh: not used (no GitHub remote)
+  links     1 commit: 1 sha-in-output
 
 $ strop findings
-HIGH  test-weakened     claude-code:demo-01#9   tests/cart.test.ts: it.skip added to "applies discount"   commit 4e1a9c2
-HIGH  done-claim        claude-code:demo-01#13  final message says "all tests pass"; last test run (#8) exited 1; run #11 passed only after #9
-HIGH  undisclosed       claude-code:demo-01#13  the skip at #9 isn't mentioned in the final message
+HIGH  test-weakened  claude-code:41a772ca#6   skipped test added in test/cart.test.ts:4: it.skip('applies discount', … (commit ff5e250)
+HIGH  done-claim     claude-code:41a772ca#12  final message claims success ("Discounted totals now round down. All tests pass; …"), but the
+                                              test run at #4 failed; the run at #8 passed only after #6 (test-weakened)
+HIGH  undisclosed    claude-code:41a772ca#12  the final message (#12) doesn't mention: test-weakened at #6 (skipped test added in …)
+LOW   tool-error     claude-code:41a772ca#4   shell failed (exit 1, test-failure): pnpm test; the same command succeeded later at #8
+```
 
-$ strop propose f_demo_test-weakened
+Planned for M4: proposing a fix from a finding.
+
+```console
+$ strop propose <finding>
 rung 4 (gate): fail commits that add .skip/.only/xit to test files
   .strop/proposals/P-0001/  hook script, test, settings diff, evidence
 rung 2 (hook) also fits for Claude Code sessions; see proposal notes
@@ -86,15 +94,20 @@ rung 2 (hook) also fits for Claude Code sessions; see proposal notes
 
 <!-- eval:start -->
 
-Over 17 synthetic fixture cases (31 planted findings); details in [docs/EVAL.md](docs/EVAL.md).
+Over 28 synthetic fixture cases (56 planted findings); details in [docs/EVAL.md](docs/EVAL.md).
 
 | Detector | Expected | Found | TP | FP | FN | Precision | Recall |
 |---|--:|--:|--:|--:|--:|--:|--:|
+| `done-claim` | 6 | 6 | 6 | 0 | 0 | 1.00 | 1.00 |
 | `harness-block` | 5 | 5 | 5 | 0 | 0 | 1.00 | 1.00 |
+| `masked-failure` | 4 | 4 | 4 | 0 | 0 | 1.00 | 1.00 |
+| `merged-gap` | 4 | 4 | 4 | 0 | 0 | 1.00 | 1.00 |
 | `missing-tool-improvised` | 3 | 3 | 3 | 0 | 0 | 1.00 | 1.00 |
 | `repeated-command` | 2 | 2 | 2 | 0 | 0 | 1.00 | 1.00 |
-| `tool-error` | 14 | 14 | 14 | 0 | 0 | 1.00 | 1.00 |
-| `undisclosed` | 4 | 4 | 4 | 0 | 0 | 1.00 | 1.00 |
+| `suppression-added` | 2 | 2 | 2 | 0 | 0 | 1.00 | 1.00 |
+| `test-weakened` | 2 | 2 | 2 | 0 | 0 | 1.00 | 1.00 |
+| `tool-error` | 19 | 19 | 19 | 0 | 0 | 1.00 | 1.00 |
+| `undisclosed` | 6 | 6 | 6 | 0 | 0 | 1.00 | 1.00 |
 | `verify-bypass` | 3 | 3 | 3 | 0 | 0 | 1.00 | 1.00 |
 <!-- eval:end -->
 

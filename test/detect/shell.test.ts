@@ -16,6 +16,16 @@ describe('shell lexer', () => {
     ]);
   });
 
+  it('records the operator after each command', () => {
+    expect(parseCommand('a | tail -5 && b || true; c').map((c) => c.next)).toEqual([
+      '|',
+      '&&',
+      '||',
+      ';',
+      undefined,
+    ]);
+  });
+
   it('removes quotes and keeps quoted operators and flags inside one word', () => {
     expect(argvs(`git commit -m "fix: a && b --no-verify" -m 'x; y'`)).toEqual([
       ['git', 'commit', '-m', 'fix: a && b --no-verify', '-m', 'x; y'],
@@ -31,7 +41,7 @@ describe('shell lexer', () => {
 
   it('records export assignments', () => {
     const cmds = parseCommand('export PATH=/tmp/x:$PATH && pnpm test');
-    expect(cmds[0]).toEqual({ env: {}, argv: [], exports: { PATH: '/tmp/x:$PATH' } });
+    expect(cmds[0]).toEqual({ env: {}, argv: [], exports: { PATH: '/tmp/x:$PATH' }, next: '&&' });
     expect(cmds[1]?.argv).toEqual(['pnpm', 'test']);
   });
 

@@ -8,3 +8,5 @@ fixtures/out/
 .DS_Store
 .strop/sessions/
 .strop/scan.json
+.strop-demo/
+.strop/links.json
