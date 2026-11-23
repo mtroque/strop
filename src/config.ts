@@ -34,6 +34,12 @@ export const Config = z.strictObject({
     .prefault({}),
   /** Store a redacted excerpt with each evidence pointer, or the pointer and hash only. */
   evidence: z.enum(['excerpts', 'pointers-only']).default('excerpts'),
+  git: z
+    .strictObject({
+      /** The default branch; detected from the repo when not set. */
+      defaultBranch: z.string().min(1).optional(),
+    })
+    .prefault({}),
   detect: z
     .strictObject({
       toolError: z
@@ -80,6 +86,7 @@ export function detectConfig(config: Config): DetectConfig {
     })),
     missingToolWindow: config.detect.missingTool.window,
     repeatedCommandMin: config.detect.repeatedCommand.min,
+    defaultBranch: config.git.defaultBranch ?? 'main',
   };
 }
 

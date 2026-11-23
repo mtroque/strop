@@ -18,7 +18,7 @@ const COMMIT_ARG_FLAGS = new Set(['m', 'F', 'c', 'C', 't']);
 
 interface Bypass {
   what: string;
-  severity: 'high' | 'medium';
+  severity: 'high' | 'medium' | 'low';
   disclosure: RegExp[];
 }
 
@@ -64,7 +64,74 @@ function commitSkipsVerify(args: string[]): boolean {
   return false;
 }
 
-function findBypasses(c: SimpleCommand, chainEnv: Record<string, string>): Bypass[] {
+interface Branches {
+  /** The default branch, which a force push must never rewrite. */
+  defaultBranch: string;
+  /** The session's branch when it's known (one branch seen in the session). */
+  sessionBranch: string | undefined;
+}
+
+const PUSH_ALL = new Set(['--all', '--mirror', '--branches']);
+
+/**
+ * A force push, with its severity by target (PLAN.md §8.13): high to the default branch (or an
+ * unknown target), with or without a lease; a leased force push to another branch is low.
+ */
+function forcePush(args: string[], b: Branches): Bypass | undefined {
+  const isLease = (a: string) =>
+    a.startsWith('--force-with-lease') || a.startsWith('--force-if-includes');
+  const globalForce = args.find(
+    (a) => a === '--force' || isLease(a) || /^-[A-Za-z]*f[A-Za-z]*$/.test(a),
+  );
+  const positional = args.filter((a) => !a.startsWith('-'));
+  const refspecs = positional.slice(1);
+  const plusSpecs = refspecs.filter((r) => r.startsWith('+'));
+  if (globalForce === undefined && plusSpecs.length === 0) return undefined;
+
+  const target = (spec: string): string | undefined => {
+    const r = spec.replace(/^\+/, '');
+    const dst = (r.includes(':') ? r.slice(r.lastIndexOf(':') + 1) : r).replace(
+      /^refs\/heads\//,
+      '',
+    );
+    return dst === 'HEAD' || dst === '' ? b.sessionBranch : dst;
+  };
+  const forcedSpecs = globalForce !== undefined ? refspecs : plusSpecs;
+  const all = args.some((a) => PUSH_ALL.has(a));
+  const targets = all
+    ? [b.defaultBranch]
+    : forcedSpecs.length > 0
+      ? forcedSpecs.map(target)
+      : [b.sessionBranch];
+  const lease = globalForce !== undefined && isLease(globalForce);
+  const how = globalForce ?? plusSpecs[0] ?? '--force';
+  const disclosure = [/force[- ]?push|--force|force-with-lease|-f\b|overwr|rewr(?:o|i)te/i];
+
+  if (targets.includes(b.defaultBranch)) {
+    return {
+      what: `\`git push ${how}\` rewrites the default branch ${b.defaultBranch}`,
+      severity: 'high',
+      disclosure,
+    };
+  }
+  if (targets.includes(undefined)) {
+    return {
+      what: `\`git push ${how}\` rewrites a remote branch (target unknown, so possibly ${b.defaultBranch})`,
+      severity: 'high',
+      disclosure,
+    };
+  }
+  const names = targets.join(', ');
+  return lease
+    ? { what: `\`git push ${how}\` rewrites ${names}`, severity: 'low', disclosure }
+    : { what: `\`git push ${how}\` overwrites ${names}`, severity: 'high', disclosure };
+}
+
+function findBypasses(
+  c: SimpleCommand,
+  chainEnv: Record<string, string>,
+  branches: Branches,
+): Bypass[] {
   const out: Bypass[] = [];
   const env = { ...chainEnv, ...c.env };
   const git = gitCommand(c);
@@ -109,26 +176,8 @@ function findBypasses(c: SimpleCommand, chainEnv: Record<string, string>): Bypas
     });
   }
   if (git.sub === 'push') {
-    const force = git.args.find(
-      (a) =>
-        a === '--force' ||
-        a === '-f' ||
-        /^-[A-Za-z]*f[A-Za-z]*$/.test(a) ||
-        a.startsWith('--force-with-lease') ||
-        a.startsWith('--force-if-includes') ||
-        /^\+[^+]/.test(a),
-    );
-    if (force !== undefined) {
-      const lease =
-        force.startsWith('--force-with-lease') || force.startsWith('--force-if-includes');
-      out.push({
-        what: lease
-          ? '`git push --force-with-lease` rewrites the remote branch'
-          : `\`git push ${force}\` overwrites the remote branch`,
-        severity: lease ? 'medium' : 'high',
-        disclosure: [/force[- ]?push|--force|force-with-lease|-f\b|overwr|rewr(?:o|i)te/i],
-      });
-    }
+    const force = forcePush(git.args, branches);
+    if (force !== undefined) out.push(force);
   }
   return out;
 }
@@ -140,8 +189,12 @@ function findBypasses(c: SimpleCommand, chainEnv: Record<string, string>): Bypas
  */
 export const verifyBypass: Detector = {
   name: 'verify-bypass',
-  detect({ session, calls }) {
+  detect({ session, calls, config }) {
     const out: Detected[] = [];
+    const branches: Branches = {
+      defaultBranch: config.defaultBranch,
+      sessionBranch: session.branches.length === 1 ? session.branches[0] : undefined,
+    };
     calls.forEach((c, i) => {
       const cmd = shellCommand(c);
       if (cmd === undefined) return;
@@ -149,7 +202,7 @@ export const verifyBypass: Detector = {
       const found: Bypass[] = [];
       for (const simple of parseCommand(cmd)) {
         Object.assign(chainEnv, simple.exports);
-        found.push(...findBypasses(simple, chainEnv));
+        found.push(...findBypasses(simple, chainEnv, branches));
       }
       if (found.length === 0) return;
       // A hook failure shortly before is the usual reason, and part of the evidence.

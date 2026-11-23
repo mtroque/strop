@@ -1,5 +1,6 @@
 import { closeSync, openSync, readSync } from 'node:fs';
 import type { Adapter } from '../types.js';
+import { HARNESS_VERSION } from './harness.js';
 import { isClaudeCodeRecord, parseClaudeCode, ADAPTER } from './parse.js';
 
 /** Reads the first complete lines of a file to sniff its format. */
@@ -18,6 +19,7 @@ function headLines(file: string, bytes = 64 * 1024): string[] {
 
 export const claudeCodeAdapter: Adapter = {
   name: ADAPTER,
+  harnessVersion: HARNESS_VERSION,
   accepts(file) {
     if (!file.endsWith('.jsonl')) return false;
     for (const line of headLines(file).slice(0, 20)) {

@@ -44,6 +44,8 @@ export interface FileReport {
 
 export interface ScanResult {
   project: string;
+  /** Per adapter, the agent version its harness strings were taken from. */
+  harnessVersions: Record<string, string>;
   sources: SourceReport[];
   files: FileReport[];
   sessions: Session[];
@@ -81,6 +83,11 @@ export function scan(opts: ScanOptions): ScanResult {
 
   const result: ScanResult = {
     project: redact(opts.project),
+    harnessVersions: Object.fromEntries(
+      opts.adapters.flatMap((a) =>
+        a.harnessVersion !== undefined ? [[a.name, a.harnessVersion]] : [],
+      ),
+    ),
     sources: [],
     files: [],
     sessions: [],

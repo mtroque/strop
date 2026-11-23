@@ -13,6 +13,7 @@ const s: Session = {
   title: 'Fix the parser',
   cwd: '/work/app',
   branches: ['main', 'fix/x'],
+  versions: ['2.1.330'],
   start: '2026-01-05T10:00:00.000Z',
   end: '2026-01-05T10:03:00.000Z',
   events: [

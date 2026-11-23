@@ -31,6 +31,7 @@ export function writeScan(dataDir: string, result: ScanResult): void {
     events: s.events.length,
     ...(s.title !== undefined ? { title: s.title } : {}),
     branches: s.branches,
+    versions: s.versions,
     ...(s.start !== undefined ? { start: s.start } : {}),
     ...(s.end !== undefined ? { end: s.end } : {}),
   }));

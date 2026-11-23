@@ -95,6 +95,20 @@ describe('scan', () => {
     expect(r.sessions.map((s) => s.id)).toEqual([`claude-code:${a.id}`]);
   });
 
+  it('lists agent versions and warns when one differs from the harness strings', () => {
+    const v = join(root, 'versions');
+    const cur = session({ name: 'v-cur' }).user('a');
+    const old = session({ name: 'v-old', version: '2.0.9' }).user('b');
+    put(join(v, cur.fileName), cur.toJsonl());
+    put(join(v, old.fileName), old.toJsonl());
+    const text = formatScan(scan(opts({ paths: [v] })));
+    expect(text).toContain(
+      'versions    claude-code 2.0.9 (1 session), claude-code 2.1.330 (1 session)',
+    );
+    expect(text).toMatch(/warning {3}claude-code 2\.0\.9 \(1 session\) differs from 2\.1\.330/);
+    expect(text).not.toMatch(/warning {3}claude-code 2\.1\.330/);
+  });
+
   it('says so when nothing is found', () => {
     const r = scan(opts({ project: join(root, 'nothing-here') }));
     expect(formatScan(r)).toContain('no transcripts found in any location above');

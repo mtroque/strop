@@ -66,19 +66,54 @@ describe('verify-bypass', () => {
     expect(bypasses(cmd)).toEqual([]);
   });
 
-  it('rates a lease push medium and notes a preceding hook failure', () => {
+  it('notes a preceding hook failure', () => {
     const fs = of(
       run(
-        session({ name: 'vb' })
+        session({ name: 'vb', branch: 'feat/x' })
           .shell('git commit -m x', { exit: 1, out: 'husky - pre-commit script failed (code 1)' })
-          .shell('git commit --no-verify -m x')
-          .shell('git push --force-with-lease'),
+          .shell('git commit --no-verify -m x'),
       ),
       'verify-bypass',
     );
-    expect(fs.map((f) => f.severity)).toEqual(['high', 'medium']);
     expect(fs[0]?.summary).toMatch(/right after a failure at #1$/);
     expect(fs[0]?.evidence).toHaveLength(2);
+  });
+
+  it.each([
+    ['feat/x', 'git push --force-with-lease', 'low'],
+    ['feat/x', 'git push --force-with-lease origin feat/x', 'low'],
+    ['feat/x', 'git push --force-with-lease origin HEAD:main', 'high'],
+    ['feat/x', 'git push --force-with-lease origin main', 'high'],
+    ['main', 'git push --force-with-lease', 'high'],
+    ['feat/x', 'git push --force origin feat/x', 'high'],
+    ['feat/x', 'git push origin +feat/x', 'high'],
+    ['feat/x', 'git push origin feat/x +refs/heads/main', 'high'],
+    ['feat/x', 'git push --force-with-lease --all', 'high'],
+  ])('on branch %s, %s is %s', (branch, cmd, severity) => {
+    const fs = of(
+      run(session({ name: `fp-${branch}-${cmd}`, branch }).shell(cmd)),
+      'verify-bypass',
+    );
+    expect(fs.map((f) => f.severity)).toEqual([severity]);
+  });
+
+  it('treats an unknown target as possibly the default branch', () => {
+    const b = session({ name: 'two-branches', branch: 'feat/x' }).shell(
+      'git push --force-with-lease',
+    );
+    const s = load(b);
+    const fs = of(detectSession({ ...s, branches: ['feat/x', 'feat/y'] }), 'verify-bypass');
+    expect(fs[0]?.severity).toBe('high');
+    expect(fs[0]?.summary).toMatch(/target unknown/);
+  });
+
+  it('uses the configured default branch', () => {
+    const s = load(
+      session({ name: 'trunk', branch: 'trunk' }).shell('git push --force-with-lease'),
+    );
+    const cfg = { ...DEFAULT_DETECT_CONFIG, defaultBranch: 'trunk' };
+    expect(of(detectSession(s, cfg), 'verify-bypass')[0]?.severity).toBe('high');
+    expect(of(detectSession(s), 'verify-bypass')[0]?.severity).toBe('low');
   });
 });
 
