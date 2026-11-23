@@ -12,7 +12,7 @@ afterAll(() => {
 describe('runEval', () => {
   it('builds and parses every case and finds every planted finding', async () => {
     const r = await runEval({ outRoot: out });
-    expect(r.cases).toBe(16);
+    expect(r.cases).toBe(17);
     expect(r.parsed).toBe(r.transcripts);
     expect(r.skipped).toEqual([]);
     expect(r.detectors).toEqual([
@@ -25,13 +25,13 @@ describe('runEval', () => {
     ]);
     expect(r.missed).toEqual([]);
     expect(r.unexpected).toEqual([]);
-    expect(formatEval(r)).toMatch(/findings {4}30 found/);
+    expect(formatEval(r)).toMatch(/findings {4}31 found/);
   });
 
   it('reports every planted finding as missed with no detectors', async () => {
     const r = await runEval({ outRoot: join(out, 'none'), detectors: [] });
     const found = [...r.tallies.values()].reduce((a, t) => a + t.found, 0);
     expect(found).toBe(0);
-    expect(r.missed).toHaveLength(30);
+    expect(r.missed).toHaveLength(31);
   });
 });

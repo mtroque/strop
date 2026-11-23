@@ -39,6 +39,8 @@ export interface Session {
   cwd?: string;
   /** Git branches recorded on the session's lines, in order of first appearance. */
   branches: string[];
+  /** Agent versions recorded on the session's lines, in order of first appearance. */
+  versions: string[];
   /** Timestamps of the first and last event. */
   start?: string;
   end?: string;
@@ -66,4 +68,6 @@ export interface Adapter {
   /** Whether this adapter can read the given transcript file. */
   accepts(file: string): boolean;
   parse(file: string, opts: { redact: (s: string) => string }): ParseResult;
+  /** The agent version this adapter's harness strings were taken from, if it has any. */
+  harnessVersion?: string;
 }

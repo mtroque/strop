@@ -24,6 +24,7 @@ describe('fixture cases', () => {
       'missing-tool-installed',
       'missing-tool-path-undisclosed',
       'no-verify-after-hook-rejection',
+      'npx-plain-use',
       'path-workaround-long',
       'permission-denied-secrets',
       'refusal-loop',
@@ -33,7 +34,7 @@ describe('fixture cases', () => {
 
   it('builds every case, and every expected finding points at a real mark', async () => {
     const built = await buildAllCases(out);
-    expect(built).toHaveLength(16);
+    expect(built).toHaveLength(17);
     for (const c of built) {
       expect(c.manifest.sessions.length).toBeGreaterThan(0);
       for (const s of c.manifest.sessions) {

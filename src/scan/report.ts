@@ -58,6 +58,30 @@ export function formatScan(r: ScanResult): string {
   const dups = r.files.reduce((n, f) => n + f.duplicates, 0);
   if (dups > 0) out.push(`  records   ${plural(dups, 'duplicate')} dropped`);
 
+  const versions = new Map<string, number>();
+  for (const s of r.sessions) {
+    for (const v of s.versions) {
+      const k = `${s.adapter} ${v}`;
+      versions.set(k, (versions.get(k) ?? 0) + 1);
+    }
+  }
+  if (versions.size > 0) {
+    out.push(
+      `versions    ${[...versions]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([k, n]) => `${k} (${plural(n, 'session')})`)
+        .join(', ')}`,
+    );
+  }
+  for (const [k, n] of [...versions].sort(([a], [b]) => a.localeCompare(b))) {
+    const [adapter = '', version = ''] = k.split(' ');
+    const expected = r.harnessVersions[adapter];
+    if (expected !== undefined && version !== expected) {
+      out.push(
+        `  warning   ${adapter} ${version} (${plural(n, 'session')}) differs from ${expected}, the version the harness strings were taken from; harness blocks may be missed or misread`,
+      );
+    }
+  }
   out.push(
     `sessions    ${r.sessions.length}${adapters ? ` (${adapters})` : ''}, ${plural(events, 'event')}`,
   );

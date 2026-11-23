@@ -68,7 +68,7 @@ const DEFAULTS = {
   branch: 'main',
   start: '2026-01-05T10:00:00.000Z',
   stepSeconds: 7,
-  version: '2.0.0',
+  version: '2.1.330',
 } as const;
 
 function digest(seed: string): string {

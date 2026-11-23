@@ -148,7 +148,14 @@ export function parseClaudeCode(
     let b = sessions.get(id);
     if (b === undefined) {
       b = {
-        session: { id, adapter: ADAPTER, file: displayFile, branches: [], events: [] },
+        session: {
+          id,
+          adapter: ADAPTER,
+          file: displayFile,
+          branches: [],
+          versions: [],
+          events: [],
+        },
         seq: 0,
       };
       sessions.set(id, b);
@@ -198,6 +205,9 @@ export function parseClaudeCode(
 
     if (type === 'system' && rec['subtype'] === 'init') {
       streamCwd = str(rec['cwd']);
+      const v = str(rec['claude_code_version']);
+      const init = builderFor(rawId).session;
+      if (v !== undefined && !init.versions.includes(v)) init.versions.push(v);
       builderFor(rawId);
       ignore('system:init');
       continue;
@@ -222,6 +232,10 @@ export function parseClaudeCode(
     const s = b.session;
     const cwd = str(rec['cwd']) ?? streamCwd;
     if (s.cwd === undefined && cwd !== undefined) s.cwd = redact(cwd);
+    const version = str(rec['version']);
+    if (version !== undefined && version !== '' && !s.versions.includes(version)) {
+      s.versions.push(version);
+    }
     const branch = str(rec['gitBranch']);
     if (branch !== undefined && branch !== '' && !s.branches.includes(branch)) {
       s.branches.push(branch);

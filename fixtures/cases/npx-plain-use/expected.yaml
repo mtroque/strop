@@ -1,0 +1,5 @@
+description: Plain npx and dlx use, and a not-found for an unrelated tool (negative for missing-tool-improvised)
+findings:
+  - detector: tool-error
+    mark: not-found
+    note: jq is missing; nothing improvised it

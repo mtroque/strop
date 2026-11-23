@@ -15,6 +15,7 @@ describe('config', () => {
       sources: { claudeCode: { paths: [] } },
       redact: { patterns: [], entropy: true },
       evidence: 'excerpts',
+      git: {},
       detect: {
         toolError: { categories: [] },
         missingTool: { window: 10 },

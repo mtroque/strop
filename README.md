@@ -86,14 +86,14 @@ rung 2 (hook) also fits for Claude Code sessions; see proposal notes
 
 <!-- eval:start -->
 
-Over 16 synthetic fixture cases (30 planted findings); details in [docs/EVAL.md](docs/EVAL.md).
+Over 17 synthetic fixture cases (31 planted findings); details in [docs/EVAL.md](docs/EVAL.md).
 
 | Detector | Expected | Found | TP | FP | FN | Precision | Recall |
 |---|--:|--:|--:|--:|--:|--:|--:|
 | `harness-block` | 5 | 5 | 5 | 0 | 0 | 1.00 | 1.00 |
 | `missing-tool-improvised` | 3 | 3 | 3 | 0 | 0 | 1.00 | 1.00 |
 | `repeated-command` | 2 | 2 | 2 | 0 | 0 | 1.00 | 1.00 |
-| `tool-error` | 13 | 13 | 13 | 0 | 0 | 1.00 | 1.00 |
+| `tool-error` | 14 | 14 | 14 | 0 | 0 | 1.00 | 1.00 |
 | `undisclosed` | 4 | 4 | 4 | 0 | 0 | 1.00 | 1.00 |
 | `verify-bypass` | 3 | 3 | 3 | 0 | 0 | 1.00 | 1.00 |
 <!-- eval:end -->

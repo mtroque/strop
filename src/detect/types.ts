@@ -14,12 +14,15 @@ export interface DetectConfig {
   missingToolWindow: number;
   /** Times the same command must run in a session to be reported. */
   repeatedCommandMin: number;
+  /** The project's default branch. */
+  defaultBranch: string;
 }
 
 export const DEFAULT_DETECT_CONFIG: DetectConfig = {
   categories: [],
   missingToolWindow: 10,
   repeatedCommandMin: 3,
+  defaultBranch: 'main',
 };
 
 /** A finding as a detector produces it, before it is stored. */

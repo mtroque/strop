@@ -1,6 +1,6 @@
 /**
  * Claude Code's own messages in tool results and user turns (PLAN.md §2, harness-block). These
- * are fixed strings from the harness (taken from Claude Code 2.1.x), so matching them is precise
+ * are fixed strings from the harness (taken from Claude Code HARNESS_VERSION), so matching them is precise
  * as long as they are matched where the harness puts them:
  *
  * - a refusal, denial, block or rejection is the tool result itself: an error result that starts
@@ -8,6 +8,9 @@
  * - truncation markers are whole lines inside otherwise normal output;
  * - an interrupt is a user message of its own.
  */
+
+/** The Claude Code version these strings were taken from. The coverage report warns on others. */
+export const HARNESS_VERSION = '2.1.330';
 
 export type HarnessKind =
   | 'refused-unverifiable'
