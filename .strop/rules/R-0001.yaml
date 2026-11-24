@@ -5,8 +5,8 @@ rung: 2
 soft: false
 why_not_higher: null
 added: 2026-11-23
-approved_by: owner (M3 review, decision 1)
-proposal: P-0003
+approved_by: owner
+proposal: P-0004
 evidence:
   - finding: f_2026-11-23_d7e1
     event: claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#11
@@ -87,15 +87,38 @@ stopped_when:
   min_exposed: 5
   max_recurrences: 0
 baseline:
-  measured: 2026-11-23
   sessions: 1
   exposed_sessions: 1
   sessions_with_recurrence: 1
-  recurrences: 71
-  rate: 71
-  note: the one session that built Strop through M4, up to just before the hook; R-0001 was a soft
-    rule in CLAUDE.md from its middle on. The 71 include 4 findings hand-labeled false positives
-    (docs/EVAL.md).
+  exposed_calls: 128
+  recurring_calls: 67
+  rate: 1
+  call_rate: 0.52
+  raw:
+    recurrences: 71
+    false_positives: 4
+  measured: 2026-11-24
+  note: the one session that built Strop through M4 (its first 778 events, scanned just before the
+    hook landed); R-0001 was a soft rule in CLAUDE.md from its middle on. The 4 false positives are
+    the masked-failure findings labeled fp in fixtures/eval/dogfood.yaml (failure-looking text in
+    displayed data).
+landed: 2026-11-23T16:24:09.000Z
+since_landed:
+  sessions: 1
+  exposed_sessions: 1
+  sessions_with_recurrence: 0
+  exposed_calls: 24
+  recurring_calls: 0
+  rate: 0
+  call_rate: 0
+  attempts: 0
+  attempt_rate: 0
+  raw:
+    recurrences: 0
+    false_positives: 0
+  measured: 2026-11-24
+  bypasses: 0
+  fired: 0
 promotion_attempts:
   - date: 2026-11-23
     to_rung: 2
@@ -104,9 +127,11 @@ state: active
 history:
   - date: 2026-11-23
     state: active
+    rung: 5
     note: adopted
   - date: 2026-11-23
     state: active
+    rung: 2
     note: promoted from rung 5 to 2 (P-0001)
   - date: 2026-11-23
     state: active
@@ -123,3 +148,10 @@ history:
   - date: 2026-11-23
     state: active
     note: applied P-0003
+  - date: 2026-11-24
+    state: active
+    rung: 2
+    note: regenerated at rung 2 (P-0004)
+  - date: 2026-11-24
+    state: active
+    note: applied P-0004

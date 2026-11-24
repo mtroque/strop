@@ -515,3 +515,9 @@ labels:
       verdict: fp,
       note: 'failure text was in data the command displayed (a findings listing), not a failed check',
     }
+# Calls made on purpose to test a check: not the check firing, and not exposure (`strop report`).
+tests:
+  - {
+      event: 'claude-code:c608a126-4889-428d-a05c-c38d8397fbba#37',
+      note: 'R-0001 hook, tested by hand in the first session under it: a piped pnpm verify, run to see it blocked',
+    }

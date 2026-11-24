@@ -36,3 +36,10 @@ test('allows tools other than Bash', () => {
   const r = spawnSync(process.execPath, [hook], { input: JSON.stringify({ tool_name: 'Read', tool_input: { file_path: 'x' } }), encoding: 'utf8' });
   assert.equal(r.status, 0);
 });
+for (const input of ['', 'not json', 'null', JSON.stringify({ tool_name: 'Bash', tool_input: {} })]) {
+  test(`warns, without blocking, on input it cannot check: ${JSON.stringify(input)}`, () => {
+    const r = spawnSync(process.execPath, [hook], { input, encoding: 'utf8' });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /rule R-0001 did not check this call/);
+  });
+}
