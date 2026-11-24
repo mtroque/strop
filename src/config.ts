@@ -73,6 +73,18 @@ export const Config = z.strictObject({
         .default([]),
     })
     .prefault({}),
+  /** Measuring rules (PLAN.md §2, Measurement): `strop baseline` and `strop report`. */
+  measure: z
+    .strictObject({
+      /**
+       * Files of hand-labeled findings ({ labels: [{ detector, event, verdict: tp | fp }] }),
+       * relative to the project. Findings labeled fp are not counted as recurrences.
+       */
+      labels: z.array(z.string().min(1)).default([]),
+      /** Days without exposure after which a rule is dormant. */
+      dormantDays: z.number().int().positive().default(60),
+    })
+    .prefault({}),
 });
 export type Config = z.infer<typeof Config>;
 

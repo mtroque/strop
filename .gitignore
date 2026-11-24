@@ -12,3 +12,4 @@ fixtures/out/
 .strop/links.json
 .strop-test-tmp/
 .claude/settings.local.json
+fixtures/out-measure/

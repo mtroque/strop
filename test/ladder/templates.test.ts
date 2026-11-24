@@ -191,6 +191,34 @@ describe('rung 4: gate', () => {
     expect(failed.stdout).toContain('rule R-0003');
     expect(failed.stdout).toContain('skipped test added in test/a.test.ts:1');
   });
+
+  it('fails with a clear message when Strop is missing or is something else', () => {
+    const dir = join(root, 'gate-missing');
+    mkdirSync(dir, { recursive: true });
+    const p = buildProposal({
+      cluster: cluster('test-weakened', { kind: 'skip-added' }),
+      ruleId: 'R-0005',
+      proposalId: 'P-0005',
+      rung: 4,
+      reason: 'no ESLint',
+      context: ctx,
+    });
+    materialize(dir, p.ops);
+    // A PATH with sh and the basic tools, but no strop.
+    const run = (env: Record<string, string>) =>
+      spawnSync('/bin/sh', ['scripts/strop-gate-R-0005.sh'], {
+        cwd: dir,
+        encoding: 'utf8',
+        env: { PATH: '/usr/bin:/bin', ...env },
+      });
+    const missing = run({});
+    expect(missing.status).toBe(1);
+    expect(missing.stderr).toMatch(/strop gate R-0005: strop is not installed.*commit was stopped/);
+
+    const other = run({ STROP: 'true' });
+    expect(other.status).toBe(1);
+    expect(other.stderr).toMatch(/strop gate R-0005: `true` is not Strop, or does not run/);
+  });
 });
 
 describe('rung 1: environment', () => {

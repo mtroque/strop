@@ -526,33 +526,48 @@ function currentBranch(cwd) {
 
 /**
  * The hook entry point: reads Claude Code's PreToolUse JSON from stdin and exits 2 (block, with
- * the reason on stderr) or 0 (allow). Anything it can't read is allowed: a broken hook must not
- * stop all work.
+ * the reason on stderr) or 0 (allow). Input it can't read, or a crash, is not silent: it prints a
+ * warning naming the rule and exits 1, which Claude Code shows without blocking the call. A
+ * broken hook must not stop all work, and must not look like a passing one either.
  * @param {Policy} policy
  */
 export function runHook(policy) {
+  /** @param {string} what */
+  const warn = (what) => {
+    process.stderr.write(
+      `Strop hook for rule ${policy.rule} did not check this call: ${what}. The call was allowed; fix or regenerate the hook (\`strop propose --refresh ${policy.rule}\`).\n`,
+    );
+    process.exit(1);
+  };
   let input = '';
   process.stdin.setEncoding('utf8');
   process.stdin.on('data', (d) => (input += String(d)));
+  process.stdin.on('error', (err) => warn(`could not read stdin (${err.message})`));
   process.stdin.on('end', () => {
     /** @type {unknown} */
     let event;
     try {
       event = JSON.parse(input);
     } catch {
-      process.exit(0);
+      warn(
+        `its input is not JSON (${input.trim() === '' ? 'empty' : `${input.length} characters`})`,
+      );
     }
+    if (typeof event !== 'object' || event === null) return warn('its input is not a JSON object');
     const e =
       /** @type {{ tool_name?: unknown, tool_input?: { command?: unknown }, cwd?: unknown }} */ (
-        event ?? {}
+        event
       );
+    if (e.tool_name !== 'Bash') process.exit(0);
     const command = e.tool_input?.command;
-    if (e.tool_name !== 'Bash' || typeof command !== 'string') process.exit(0);
-    const d = decide(
-      policy,
-      command,
-      currentBranch(typeof e.cwd === 'string' ? e.cwd : process.cwd()),
-    );
+    if (typeof command !== 'string') return warn('the Bash call has no command string');
+    /** @type {Decision} */
+    let d;
+    try {
+      d = decide(policy, command, currentBranch(typeof e.cwd === 'string' ? e.cwd : process.cwd()));
+    } catch (err) {
+      return warn(`it crashed (${err instanceof Error ? err.message : String(err)})`);
+    }
     if (d.block) {
       process.stderr.write(`${d.reason}\n`);
       process.exit(2);

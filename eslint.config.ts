@@ -12,6 +12,7 @@ export default defineConfig(
       'dist/',
       'coverage/',
       'fixtures/out/',
+      'fixtures/out-measure/',
       'node_modules/',
       // Strop's own data (proposals are generated, gitignored) and scratch space for tests.
       '.strop/',

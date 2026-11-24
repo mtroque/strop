@@ -53,7 +53,8 @@ export function detectSession(
   set: readonly Detector[] = detectors,
   git?: SessionGit,
 ): Finding[] {
-  const calls = pairCalls(session.events);
+  // A call a PreToolUse hook blocked never ran: it is the hook working, not something to report.
+  const calls = pairCalls(session.events).filter((c) => c.result?.harness !== 'hook-blocked');
   const found: Detected[] = [];
   for (const d of set) found.push(...d.detect({ session, config, prior: found, calls, git }));
   return found.map(toFinding);

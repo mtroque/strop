@@ -9,7 +9,15 @@ import { parse as parseYaml, stringify } from 'yaml';
 import { z } from 'zod';
 import { Finding } from '../detect/finding.js';
 import { shortEvent } from '../detect/report.js';
-import { RUNG_NAMES, Rule, Rung, readRules, today, type Rule as RuleT } from '../registry/rule.js';
+import {
+  Baseline,
+  RUNG_NAMES,
+  Rule,
+  Rung,
+  readRules,
+  today,
+  type Rule as RuleT,
+} from '../registry/rule.js';
 import { FileOp, renderAll, unifiedDiff } from './ops.js';
 import {
   clusterKey,
@@ -38,7 +46,11 @@ export const Proposal = z.strictObject({
   promotes: z.string().nullable(),
   /** True when the proposal regenerates a rule's artifact at the same rung (`--refresh`). */
   refresh: z.boolean().optional(),
-  rule: Rule,
+  /**
+   * The rule it would add. A copy of a baseline here is never used (approving a promotion keeps the
+   * existing rule's), so one in an older form is dropped rather than failing the whole proposal.
+   */
+  rule: Rule.extend({ baseline: Baseline.optional().catch(undefined) }),
   ops: z.array(FileOp),
   notes: z.array(z.string()),
 });
@@ -201,7 +213,12 @@ export function buildProposal(o: ProposeOptions): Proposal {
     approved_by: '',
     proposal: o.proposalId,
     evidence,
-    artifact: { kind: out.kind, path: out.path, files: [...new Set(out.ops.map((x) => x.path))] },
+    artifact: {
+      kind: out.kind,
+      path: out.path,
+      files: [...new Set(out.ops.map((x) => x.path))],
+      ...(out.eslintRule !== undefined ? { eslint_rule: out.eslintRule } : {}),
+    },
     exposure: { any: defaultExposure(o.cluster, { ...o.context, ruleId: o.ruleId }) },
     recurrence: recurrenceFor(o.cluster),
     stopped_when: { min_exposed: 5, max_recurrences: 0 },
@@ -236,11 +253,14 @@ export function buildProposal(o: ProposeOptions): Proposal {
 /** The rule a proposal becomes when approved (merged into the rule it promotes, if any). */
 export function approvedRule(p: Proposal, existing: RuleT | undefined, by: string): RuleT {
   const date = today();
+  // A lint rule is not active until ESLint enables it; `strop apply` checks that.
+  const state = p.rule.artifact.eslint_rule !== undefined ? 'unwired' : 'active';
   if (existing === undefined) {
     return Rule.parse({
       ...p.rule,
       approved_by: by,
-      history: [{ date, state: 'active', note: `approved ${p.id}` }],
+      state,
+      history: [{ date, state, rung: p.rung, note: `approved ${p.id}` }],
     });
   }
   const evidence = [...existing.evidence];
@@ -267,12 +287,13 @@ export function approvedRule(p: Proposal, existing: RuleT | undefined, by: strin
       p.refresh === true
         ? (attempts ?? [])
         : [...(attempts ?? []), { date, to_rung: p.rung, outcome: `approved ${p.id}` }],
-    state: 'active',
+    state,
     history: [
       ...existing.history,
       {
         date,
-        state: 'active',
+        state,
+        rung: p.rung,
         note:
           p.refresh === true
             ? `regenerated at rung ${p.rung} (${p.id})`

@@ -66,3 +66,6 @@ jobs:
 
       - name: Demo (PLAN.md §7, M4)
         run: pnpm demo:m4
+
+      - name: Demo (PLAN.md §7, M5)
+        run: pnpm fixtures && pnpm demo:m5

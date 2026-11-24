@@ -2,11 +2,15 @@
 # M4 demo (PLAN.md §7): propose a PreToolUse hook for the --no-verify fixture, approve it, apply it
 # to a temporary project, and show the hook blocking the command. Needs `pnpm build` and the
 # fixtures (`pnpm fixtures`, or `pnpm eval`).
+#
+# Rule ids are per registry: the R-0001 here lives in a temporary registry and has nothing to do
+# with this repo's own R-0001 (.strop/rules/R-0001.yaml, the masked-output hook).
 set -euo pipefail
 D=$(mktemp -d)
 trap 'rm -rf "$D"' EXIT
 strop() { node dist/cli.js "$@"; }
 mkdir "$D/project" && git -C "$D/project" init -q
+echo "# A temporary registry and project; rule ids are per registry, unrelated to this repo's R-0001."
 
 echo '$ strop scan --path fixtures/out/no-verify-after-hook-rejection && strop findings'
 strop scan --path fixtures/out/no-verify-after-hook-rejection --no-git --data-dir "$D/data" > /dev/null

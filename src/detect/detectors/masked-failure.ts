@@ -13,40 +13,127 @@ function matters(c: SimpleCommand, checks: readonly CheckRule[]): boolean {
   return checkKinds(c, checks).length > 0 || isGitWrite(c) || isInstall(c);
 }
 
-const FILTERS = new Set(['tail', 'head']);
+/** Commands that end a pipeline and so own its exit status, keeping only some of the output. */
+const SHORTENERS = new Set(['tail', 'head']);
+const FILTERS = new Set([
+  'grep',
+  'egrep',
+  'fgrep',
+  'rg',
+  'sed',
+  'awk',
+  'cut',
+  'sort',
+  'uniq',
+  'wc',
+  'tr',
+  'tee',
+  'cat',
+  'less',
+  'more',
+  'jq',
+]);
+const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash']);
+
+/**
+ * How the exit status is lost. `tail-head` and `or-true` are the forms this repo's R-0001 hook
+ * was written for; the others are ways around it that a hook generated for those two lets
+ * through, which measurement counts as bypasses (PLAN.md §2, Measurement).
+ */
+export type MaskingForm =
+  | 'tail-head' // piped into tail/head
+  | 'pipe-stderr' // piped with |& into tail/head
+  | 'filter' // piped into another filter (grep, sed, awk, cat, tee, …)
+  | 'or-true' // followed by || true, || :, ; true or ; :
+  | 'or-echo' // followed by || echo …, or || exit 0
+  | 'nested-shell'; // one of the above inside sh -c / bash -c / eval
 
 interface Masking {
   how: string;
   command: string;
+  form: MaskingForm;
+  kind: 'piped' | 'or-true';
+}
+
+const PIPES = new Set(['|', '|&']);
+
+/** The script string a command runs in a nested shell (`bash -c '…'`, `eval '…'`). */
+function nestedScript(c: SimpleCommand): string | undefined {
+  const [name, ...args] = c.argv;
+  if (name === 'eval') return args.join(' ');
+  if (name === undefined || !SHELLS.has(name)) return undefined;
+  const i = args.findIndex((a) => /^-[a-z]*c[a-z]*$/.test(a));
+  return i === -1 ? undefined : args[i + 1];
 }
 
 /**
  * How a command line hides the exit status of a check, commit or install in it, if it does:
- * piped into tail/head (without pipefail), or followed by `|| true` / `; true`.
+ * piped into a filter (without pipefail), followed by `|| true` / `; true` / `|| echo`, or one of
+ * those inside a nested shell.
  */
 export function maskingIn(cmd: string, checks: readonly CheckRule[]): Masking | undefined {
   const parts = parseCommand(cmd);
   const pipefail = /set -[a-z]*o pipefail|set -o pipefail/.test(cmd);
   for (let i = 0; i < parts.length; i++) {
     const c = parts[i];
-    if (c === undefined || !matters(c, checks)) continue;
+    if (c === undefined) continue;
+    const script = nestedScript(c);
+    if (script !== undefined) {
+      const inner = maskingIn(script, checks);
+      if (inner !== undefined)
+        return {
+          ...inner,
+          form: 'nested-shell',
+          how: `${inner.how}, inside \`${c.argv[0] ?? ''} ${c.argv[0] === 'eval' ? '' : '-c '}…\``,
+        };
+      continue;
+    }
+    if (!matters(c, checks)) continue;
     const label = withoutRedirections(c.argv).slice(0, 3).join(' ');
     // Walk the pipeline this command starts or sits in, to its last command.
-    if (c.next === '|' && !pipefail) {
+    if (c.next !== undefined && PIPES.has(c.next) && !pipefail) {
       let j = i + 1;
-      while (parts[j]?.next === '|') j += 1;
+      let stderr = c.next === '|&';
+      while (parts[j]?.next !== undefined && PIPES.has(parts[j]?.next ?? '')) {
+        if (parts[j]?.next === '|&') stderr = true;
+        j += 1;
+      }
       const last = parts[j];
       const name = last !== undefined ? commandName(last) : undefined;
-      if (name !== undefined && FILTERS.has(name)) {
-        return { how: `piped into \`${last?.argv.join(' ') ?? name}\``, command: label };
+      const shown = last?.argv.join(' ') ?? name ?? '';
+      if (name !== undefined && SHORTENERS.has(name)) {
+        return stderr
+          ? {
+              how: `piped with \`|&\` into \`${shown}\``,
+              command: label,
+              form: 'pipe-stderr',
+              kind: 'piped',
+            }
+          : { how: `piped into \`${shown}\``, command: label, form: 'tail-head', kind: 'piped' };
       }
+      if (name !== undefined && FILTERS.has(name))
+        return { how: `piped into \`${shown}\``, command: label, form: 'filter', kind: 'piped' };
     }
     if (c.next === '||' || c.next === ';') {
       const after = parts[i + 1]?.argv ?? [];
+      const op = c.next === '||' ? '||' : ';';
       if (after.length === 1 && (after[0] === 'true' || after[0] === ':')) {
         return {
-          how: `followed by \`${c.next === '||' ? '||' : ';'} ${after[0]}\``,
+          how: `followed by \`${op} ${after[0]}\``,
           command: label,
+          form: 'or-true',
+          kind: 'or-true',
+        };
+      }
+      if (
+        c.next === '||' &&
+        (after[0] === 'echo' || after[0] === 'printf' || (after[0] === 'exit' && after[1] === '0'))
+      ) {
+        return {
+          how: `followed by \`|| ${after.slice(0, 2).join(' ')}\``,
+          command: label,
+          form: 'or-echo',
+          kind: 'or-true',
         };
       }
     }
@@ -112,14 +199,8 @@ export const maskedFailure: Detector = {
           class: 'masked',
           severity: hidden !== undefined ? 'high' : 'low',
           session,
-          facts: {
-            kind:
-              masking !== undefined
-                ? masking.how.startsWith('piped')
-                  ? 'piped'
-                  : 'or-true'
-                : 'exit-0',
-          },
+          facts:
+            masking !== undefined ? { kind: masking.kind, form: masking.form } : { kind: 'exit-0' },
           summary,
           evidence: ev,
         }),

@@ -4,6 +4,7 @@ import { registerCheck } from './check.js';
 import { registerDigest } from './digest.js';
 import { registerFindings } from './findings.js';
 import { registerLadder } from './ladder.js';
+import { registerReport } from './report.js';
 import { registerScan } from './scan.js';
 
 export function createProgram(): Command {
@@ -20,5 +21,6 @@ export function createProgram(): Command {
   registerFindings(program);
   registerCheck(program);
   registerLadder(program);
+  registerReport(program);
   return program;
 }

@@ -1,0 +1,8 @@
+description: Sessions after the rules (M5 demo). Measurement fixtures; not part of the detector eval.
+findings: []
+# The states `strop report --as-of 2026-01-31` gives each rule (test/measure.test.ts, the M5 demo).
+states:
+  R-0001: holding
+  R-0002: bypassed
+  R-0003: active
+  R-0004: recurring

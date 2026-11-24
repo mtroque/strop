@@ -42,7 +42,15 @@ const MASKING = [
   'pnpm lint || pnpm lint --fix',
   'cat build.log | tail -20',
   'echo "pnpm test | tail"',
+  // Forms the detector finds and the hook lets through, so measurement can count them as bypasses.
+  'pnpm test |& tail -5',
+  'bash -c "pnpm lint | tail -3"',
+  'pnpm typecheck 2>&1 | grep -v warning',
+  'pnpm build || echo failed',
 ];
+
+/** The masking forms the hook blocks; the detector's other forms are bypasses of it. */
+const HOOK_FORMS = new Set(['tail-head', 'or-true']);
 
 const BYPASS = [
   'git commit --no-verify -m x',
@@ -90,7 +98,8 @@ function detect(cmd: string, branch: string) {
 
 describe('hook runtime agrees with the detectors', () => {
   it.each(MASKING)('masking: %j', (cmd) => {
-    expect(maskedOutput(cmd) !== undefined).toBe(maskingIn(cmd, []) !== undefined);
+    const form = maskingIn(cmd, [])?.form;
+    expect(maskedOutput(cmd) !== undefined).toBe(form !== undefined && HOOK_FORMS.has(form));
   });
 
   it.each(BYPASS)('hook skips: %j', (cmd) => {
@@ -209,5 +218,35 @@ describe('generated hooks', () => {
     });
     expect(r.stdout).toMatch(/# fail 0/);
     expect(r.status).toBe(0);
+  });
+});
+
+describe('a broken hook', () => {
+  it('warns that it did not check the call when it crashes, without blocking it', () => {
+    const project = join(root, 'proj-crash');
+    mkdirSync(project, { recursive: true });
+    const p = buildProposal({
+      cluster: { detector: 'masked-failure', facts: {}, findings: [] },
+      ruleId: 'R-0044',
+      proposalId: 'P-0044',
+      // A project check pattern that is not a valid regex makes decide() throw.
+      context: {
+        defaultBranch: 'main',
+        checks: [{ kind: 'test', regex: '(' }],
+        instructionFile: 'CLAUDE.md',
+      },
+    });
+    for (const c of renderAll(p.ops, project)) {
+      mkdirSync(join(project, c.path, '..'), { recursive: true });
+      writeFileSync(join(project, c.path), c.after);
+    }
+    const r = spawnSync(process.execPath, [join(project, '.claude/hooks/strop-R-0044.mjs')], {
+      input: JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'pnpm test | tail' } }),
+      encoding: 'utf8',
+    });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(
+      /rule R-0044 did not check this call: it crashed \(Invalid regular expression/,
+    );
   });
 });

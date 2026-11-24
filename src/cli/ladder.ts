@@ -14,6 +14,7 @@ import { readLatestFindings } from '../detect/store.js';
 import { Repo } from '../git/repo.js';
 import { readLinks } from '../git/store.js';
 import { applyChanges, renderAll, unifiedDiff } from '../ladder/ops.js';
+import { lintWiring } from '../ladder/wiring.js';
 import {
   approvedRule,
   buildProposal,
@@ -25,7 +26,7 @@ import {
   type Proposal,
 } from '../ladder/proposal.js';
 import { defaultExposure, fittingRungs, recurrenceFor, type Cluster } from '../ladder/templates.js';
-import { measureBaseline } from '../measure/exposure.js';
+import { measureBaseline } from '../measure/baseline.js';
 import {
   RUNG_NAMES,
   Rung,
@@ -37,6 +38,7 @@ import {
   type Rule,
 } from '../registry/rule.js';
 import { loadSessions } from './findings.js';
+import { measureContext } from './report.js';
 
 interface Common {
   project: string;
@@ -73,6 +75,18 @@ function contextFor(project: string, dataDir: string) {
     checks: config.detect.checks.map((c) => ({ kind: c.kind, regex: c.regex, flags: c.flags })),
     instructionFile: instructionFile(project),
   };
+}
+
+function isoTime(v: string): string {
+  const t = Date.parse(v);
+  if (Number.isNaN(t))
+    throw new InvalidArgumentError('must be an ISO time, e.g. 2026-11-23T14:05:00Z');
+  return new Date(t).toISOString();
+}
+
+/** The path patterns a rule's exposure lists, for finding a file it covers. */
+function exposurePaths(r: Rule): RegExp[] {
+  return r.exposure.any.flatMap((e) => ('path' in e ? [new RegExp(e.path)] : []));
 }
 
 function rung(v: string): Rung {
@@ -230,46 +244,82 @@ export function registerLadder(program: Command): void {
     .description("show an approved rule's changes to the project and write them after confirmation")
     .argument('<id>', 'rule id (R-0001) or proposal id (P-0001)')
     .option('--yes', 'apply without asking (after reviewing the diff)')
+    .option(
+      '--landed <time>',
+      'when the check took effect, if not now (ISO time; for changes applied earlier or by hand)',
+      isoTime,
+    )
     .option('--project <dir>', 'the project to change', '.')
     .option('--data-dir <dir>', 'where Strop keeps its data (default: <project>/.strop)')
-    .action(async (id: string, flags: Common & { yes?: boolean }, cmd: Command) => {
-      const { project, dataDir } = paths(flags);
-      const rule = id.startsWith('R-') ? readRule(dataDir, id) : undefined;
-      const pid = rule?.proposal ?? id;
-      const p = readProposal(dataDir, pid);
-      if (p === undefined) cmd.error(`error: no proposal for ${id} in ${dataDir}`);
-      if (p.status === 'open')
-        cmd.error(`error: ${p.id} is not approved yet; \`strop approve ${p.id}\` first`);
-      const changes = renderAll(p.ops, project);
-      if (changes.length === 0) {
-        console.log(`${p.rule.id}: the project already has these changes; nothing to write`);
-        return;
-      }
-      console.log(unifiedDiff(changes));
-      if (flags.yes !== true) {
-        if (!process.stdin.isTTY)
-          cmd.error('error: not a terminal; review the diff above, then rerun with --yes');
-        const rl = createInterface({ input: process.stdin, output: process.stdout });
-        const answer = await rl.question(
-          `Write these ${changes.length} files into ${project}? [y/N] `,
-        );
-        rl.close();
-        if (!/^y(es)?$/i.test(answer.trim())) {
-          console.log('not applied');
-          return;
+    .action(
+      async (id: string, flags: Common & { yes?: boolean; landed?: string }, cmd: Command) => {
+        const { project, dataDir } = paths(flags);
+        const rule = id.startsWith('R-') ? readRule(dataDir, id) : undefined;
+        const pid = rule?.proposal ?? id;
+        const p = readProposal(dataDir, pid);
+        if (p === undefined) cmd.error(`error: no proposal for ${id} in ${dataDir}`);
+        if (p.status === 'open')
+          cmd.error(`error: ${p.id} is not approved yet; \`strop approve ${p.id}\` first`);
+        const changes = renderAll(p.ops, project);
+        if (changes.length === 0) {
+          console.log(`${p.rule.id}: the project already has these changes; nothing to write`);
+        } else {
+          console.log(unifiedDiff(changes));
+          if (flags.yes !== true) {
+            if (!process.stdin.isTTY)
+              cmd.error('error: not a terminal; review the diff above, then rerun with --yes');
+            const rl = createInterface({ input: process.stdin, output: process.stdout });
+            const answer = await rl.question(
+              `Write these ${changes.length} files into ${project}? [y/N] `,
+            );
+            rl.close();
+            if (!/^y(es)?$/i.test(answer.trim())) {
+              console.log('not applied');
+              return;
+            }
+          }
+          applyChanges(changes, project);
+          saveStatus(dataDir, p, 'applied');
+          console.log(
+            `applied ${p.id} (rule ${p.rule.id}): ${changes.map((c) => c.path).join(', ')}`,
+          );
         }
-      }
-      applyChanges(changes, project);
-      saveStatus(dataDir, p, 'applied');
-      const r = readRule(dataDir, p.rule.id);
-      if (r !== undefined) {
-        writeRule(dataDir, {
-          ...r,
-          history: [...r.history, { date: today(), state: r.state, note: `applied ${p.id}` }],
-        });
-      }
-      console.log(`applied ${p.id} (rule ${p.rule.id}): ${changes.map((c) => c.path).join(', ')}`);
-    });
+        const r = readRule(dataDir, p.rule.id);
+        if (r === undefined) return;
+        const landed = flags.landed ?? new Date().toISOString();
+        const history = [...r.history];
+        if (changes.length > 0)
+          history.push({ date: today(), state: r.state, note: `applied ${p.id}` });
+        let next: Rule = { ...r, history };
+        if (r.artifact.eslint_rule !== undefined) {
+          const w = lintWiring(project, r.artifact.eslint_rule, exposurePaths(r));
+          if (w.wired && r.state === 'unwired') {
+            next = {
+              ...next,
+              state: 'active',
+              landed,
+              history: [...history, { date: today(), state: 'active', note: `wired: ${w.detail}` }],
+            };
+            console.log(`${r.id} is active: ${w.detail}`);
+          } else if (!w.wired) {
+            next = { ...next, state: 'unwired' };
+            if (r.state !== 'unwired')
+              next.history = [...history, { date: today(), state: 'unwired', note: w.detail }];
+            console.log(`${r.id} is not active yet (unwired): ${w.detail}.`);
+            for (const n of p.notes.slice(0, 3)) console.log(`  ${n}`);
+            console.log(`Then run \`strop apply ${r.id}\` again to check.`);
+          }
+        } else if (
+          // Regenerating a rule at its own rung (--refresh) is not a new check: keep when it landed.
+          (changes.length > 0 && p.refresh !== true) ||
+          r.landed === undefined ||
+          flags.landed !== undefined
+        ) {
+          next = { ...next, landed };
+        }
+        writeRule(dataDir, next);
+      },
+    );
 
   program
     .command('adopt')
@@ -336,7 +386,7 @@ export function registerLadder(program: Command): void {
           instruction: { file: flags.file, marker },
           promotion_attempts: [],
           state: 'active',
-          history: [{ date: today(), state: 'active', note: 'adopted' }],
+          history: [{ date: today(), state: 'active', rung: 5, note: 'adopted' }],
         };
         console.log(
           `${rule.id} adopted: rung 5 (instruction rule), ${fs.length} findings as evidence; wrote ${writeRule(dataDir, rule)}`,
@@ -346,7 +396,9 @@ export function registerLadder(program: Command): void {
 
   program
     .command('baseline')
-    .description("record a rule's recurrence rate per exposed session, before its check lands")
+    .description(
+      "record a rule's recurrence per exposed session before its check landed, for `strop report`",
+    )
     .argument('<rule>', 'rule id')
     .option('--note <text>', 'what the baseline covers')
     .option('--project <dir>', 'the project', '.')
@@ -358,15 +410,23 @@ export function registerLadder(program: Command): void {
       const sessions = loadSessions(dataDir);
       if (sessions.length === 0) cmd.error('error: no scanned sessions; run `strop scan` first');
       const findings = latestFindings(dataDir, cmd);
-      const checks = loadConfig(project).detect.checks.map((c) => ({
-        kind: c.kind,
-        regex: new RegExp(c.regex, c.flags),
-      }));
-      const baseline = measureBaseline(rule, sessions, findings, checks, flags.note);
+      const ctx = (() => {
+        try {
+          return measureContext(project);
+        } catch (e) {
+          return cmd.error(`error: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      })();
+      const baseline = measureBaseline(rule, sessions, findings, ctx, flags.note);
       writeRule(dataDir, { ...rule, baseline });
+      const raw = baseline.raw;
       console.log(
-        `${id} baseline: ${baseline.recurrences} recurrences in ${baseline.exposed_sessions} exposed of ${baseline.sessions} sessions ` +
-          `(${baseline.sessions_with_recurrence} with any); rate ${baseline.rate} per exposed session`,
+        `${id} baseline over ${baseline.sessions} session${baseline.sessions === 1 ? '' : 's'}${rule.landed !== undefined ? ' before it landed' : ''}: ` +
+          `${baseline.sessions_with_recurrence} of ${baseline.exposed_sessions} exposed sessions had the problem (${Math.round(baseline.rate * 100)}%); ` +
+          `${baseline.recurring_calls} of ${baseline.exposed_calls} exposed calls (${Math.round(baseline.call_rate * 100)}%)` +
+          (raw !== undefined && raw.false_positives > 0
+            ? `; ${raw.recurrences} findings before removing ${raw.false_positives} labeled false positives`
+            : ''),
       );
     });
 
@@ -383,6 +443,15 @@ export function registerLadder(program: Command): void {
         console.log(
           `${r.id}  rung ${r.rung} ${RUNG_NAMES[r.rung].padEnd(22)} ${r.state.padEnd(9)} ${r.pattern.padEnd(32)} ${r.title}`,
         );
+        if (r.state === 'unwired') {
+          const last = [...r.history].reverse().find((h) => h.state === 'unwired');
+          console.log(
+            `         not active: ESLint does not enable ${r.artifact.eslint_rule ?? 'the rule'}${last?.note !== undefined ? ` (${last.note})` : ''}.`,
+          );
+          console.log(
+            `         Add the snippet from .strop/proposals/${r.proposal ?? '?'}/README.md to eslint.config, then \`strop apply ${r.id}\`.`,
+          );
+        }
       }
     });
 }

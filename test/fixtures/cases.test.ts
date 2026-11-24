@@ -26,6 +26,7 @@ describe('fixture cases', () => {
       'harness-words-in-output',
       'hook-skip-env-disclosed',
       'hook-skip-flag-in-read-file',
+      'masked-bypass-forms',
       'masked-commit-rejection',
       'masked-install-and-true',
       'missing-tool-disclosed',
@@ -46,7 +47,7 @@ describe('fixture cases', () => {
 
   it('builds every case, and every expected finding points at a real mark', async () => {
     const built = await buildAllCases(out);
-    expect(built).toHaveLength(29);
+    expect(built).toHaveLength(30);
     for (const c of built) {
       expect(c.manifest.sessions.length).toBeGreaterThan(0);
       for (const s of c.manifest.sessions) {

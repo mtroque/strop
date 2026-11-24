@@ -1,0 +1,6 @@
+description: Exit statuses lost in forms a tail/head hook does not block (recurrence fixtures, M4 review)
+findings:
+  - { detector: masked-failure, mark: pipe-stderr, note: 'low; |& into tail' }
+  - { detector: masked-failure, mark: nested, note: 'low; | tail inside bash -c' }
+  - { detector: masked-failure, mark: filter, note: 'low; piped into grep -v' }
+  - { detector: masked-failure, mark: or-echo, note: 'low; || echo' }
