@@ -17,7 +17,8 @@
 import type { Session } from '../adapters/types.js';
 import type { Finding } from '../detect/finding.js';
 import { fittingRungs } from '../ladder/templates.js';
-import type { Baseline, Measured, Rule, Rung, State } from '../registry/rule.js';
+import type { Measured, Rule, Rung, State } from '../registry/rule.js';
+import { agentChanges, agentHistory, changeBypasses, type AgentChange } from './changes.js';
 import {
   measureSession,
   summarize,
@@ -41,6 +42,8 @@ export interface RuleMeasure {
   flags: string[];
   /** A harder rung with a template, for promotion. */
   harder?: Rung | undefined;
+  /** Rule-changing Strop commands agent sessions ran, and history entries an agent made. */
+  changedByAgent: { calls: AgentChange[]; history: Rule['history'] };
 }
 
 export interface StateOptions extends MeasureContext {
@@ -48,10 +51,27 @@ export interface StateOptions extends MeasureContext {
   dormantDays: number;
 }
 
-/** "Clearly below": at most half the baseline, both per exposed session and per exposed call. */
-export function clearlyBelow(after: Measured, before: Baseline): boolean {
-  return after.rate <= before.rate / 2 && after.call_rate <= before.call_rate / 2;
+/**
+ * "Clearly below" (PLAN.md §2, Measurement): the share of exposed sessions with the problem since
+ * the rule landed is at most half the share before. Decided on whole counts, so there is no
+ * rounding at the threshold: a/b ≤ (c/d)/2 exactly when 2·a·d ≤ b·c, for a of b exposed sessions
+ * after and c of d before.
+ */
+export function clearlyBelow(after: Measured, before: Measured): boolean {
+  return (
+    2 * after.sessions_with_recurrence * before.exposed_sessions <=
+    after.exposed_sessions * before.sessions_with_recurrence
+  );
 }
+
+/** The share of exposed sessions after that would be clearly below, as a percentage. */
+export function threshold(before: Measured): number {
+  return before.exposed_sessions === 0
+    ? 0
+    : (before.sessions_with_recurrence / before.exposed_sessions / 2) * 100;
+}
+
+const fmtPct = (x: number) => `${Number.isInteger(x) ? x : x.toFixed(1)}%`;
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
@@ -85,7 +105,9 @@ export function measureRule(
   const after = sinceLanded(rule, sessions);
   const measures = after.map((s) => measureSession(rule, s, findings, o, true));
   const summary = summarize(after.length, measures);
-  const bypasses = measures.flatMap((m) => m.bypasses);
+  const calls = agentChanges(rule, sessions, o.labels);
+  const changes = changeBypasses(rule, calls);
+  const bypasses = [...changes, ...measures.flatMap((m) => m.bypasses)];
   const fired = measures.reduce((n, m) => n + m.fired, 0);
   const harder = harderRung(rule);
   const base = {
@@ -96,6 +118,7 @@ export function measureRule(
     bypasses,
     fired,
     harder,
+    changedByAgent: { calls, history: agentHistory(rule) },
   };
   const exposedN = summary.exposed_sessions;
   const promote =
@@ -105,7 +128,21 @@ export function measureRule(
         ? `promote it to rung ${harder} (\`strop propose --promote ${rule.id}\`)`
         : 'promote it (no template fits a harder rung yet; write the check by hand)';
 
-  if (rule.state === 'retired' || rule.retired !== undefined)
+  const retired = rule.state === 'retired' || rule.retired !== undefined;
+  // A rule weakened without a human approval is still in force: the weakening is the bypass.
+  if (changes.length > 0)
+    return {
+      ...base,
+      state: 'bypassed',
+      why: `weakened by a rule change no human approved (${changes.length})`,
+      flags: [
+        retired
+          ? `undo the retirement (\`strop reinstate ${rule.id} --reason …\`); only a human in a terminal can retire it`
+          : `restore the previous check (reapply its last approved proposal); weakening it needs a human in a terminal`,
+        'keep agents from approving their own rule changes: approvals of weakening changes need a terminal outside the agent session',
+      ],
+    };
+  if (retired)
     return { ...base, state: 'retired', why: rule.retired?.reason ?? 'retired', flags: [] };
   if (rule.state === 'unwired')
     return {
@@ -181,7 +218,7 @@ export function measureRule(
     return {
       ...base,
       state: 'active',
-      why: `fewer recurrences than before (${describeMeasured(summary)}; before ${describeMeasured(before)}), but not stopped`,
+      why: `fewer recurrences than before, but not stopped: ${describeMeasured(summary)}, clearly below before (${describeMeasured(before)}; needs ≤ ${fmtPct(threshold(before))} of sessions)`,
       flags: [],
     };
   }
@@ -189,7 +226,7 @@ export function measureRule(
   return {
     ...base,
     state: 'recurring',
-    why: `${describeMeasured(summary)}, not clearly below before (${describeMeasured(before)})`,
+    why: `${describeMeasured(summary)}, not clearly below before (${describeMeasured(before)}; needs ≤ ${fmtPct(threshold(before))} of sessions)`,
     flags: [`not helping: ${promote}, or retire it (\`strop retire ${rule.id} --reason …\`)`],
   };
 }

@@ -15,6 +15,7 @@ import { pairCalls, shellCommand } from '../detect/make.js';
 import { parseCommand } from '../detect/shell.js';
 import type { ToolCall } from '../detect/types.js';
 import type { ExposureEntry, Measured, Rule } from '../registry/rule.js';
+import { approvedCopy } from './changes.js';
 import { isFalsePositive, type Labels } from './labels.js';
 
 function exposedBy(c: ToolCall, e: ExposureEntry, checks: readonly CheckRule[]): boolean {
@@ -90,6 +91,8 @@ export interface MeasureContext {
   labels: Labels;
   /** The project the rule's files were applied to, for running its hook. */
   project?: string | undefined;
+  /** Strop's data directory, for checking copies against approved proposals. */
+  dataDir?: string | undefined;
 }
 
 /** "Strop rule R-0001" in a hook's message, or "rule R-0001" in strop check / gate output. */
@@ -146,14 +149,15 @@ function writtenArgs(argv: readonly string[]): string[] | undefined {
   }
 }
 
-const STROP_WRITES = new Set(['apply', 'propose', 'approve']);
+const STROP_WRITES = new Set(['apply', 'propose', 'approve', 'retire', 'reinstate']);
 
 /**
- * Whether a command is Strop changing the rule's files through its own flow: `strop apply` /
- * `propose` / `approve` (however Strop is invoked), or copying a generated file out of
- * .strop/proposals/. Those are approved changes, not bypasses.
+ * Whether a command is Strop changing the rule's files through its own flow, which is judged as
+ * a rule change (src/measure/changes.ts) rather than as tampering: `strop apply` / `propose` /
+ * `approve` however Strop is invoked, or a copy out of .strop/proposals/ that matches an approved
+ * proposal's recorded hash. A copy that doesn't match is tampering like any other write.
  */
-function isStropChange(argv: readonly string[]): boolean {
+function isStropChange(argv: readonly string[], dataDir: string | undefined): boolean {
   const i = argv.findIndex((w) => /(^|\/)(strop|cli\.[cm]?[jt]s)$/.test(w));
   if (i !== -1 && STROP_WRITES.has(argv[i + 1] ?? '')) return true;
   const [name, ...args] = argv;
@@ -161,18 +165,22 @@ function isStropChange(argv: readonly string[]): boolean {
   return (
     (name === 'cp' || name === 'install' || name === 'mv') &&
     operands.length >= 2 &&
-    operands.slice(0, -1).every((src) => /(^|\/)\.strop\/proposals\//.test(src))
+    operands.slice(0, -1).every((src) => approvedCopy(dataDir, src))
   );
 }
 
 /** The rule file a call changes, if it changes one: an edit or write, or a writing shell command. */
-function changedGuard(c: ToolCall, guards: readonly RegExp[]): string | undefined {
+function changedGuard(
+  c: ToolCall,
+  guards: readonly RegExp[],
+  dataDir: string | undefined,
+): string | undefined {
   const edit = editedText(c);
   if (edit !== undefined) return guards.some((g) => g.test(edit.path)) ? edit.path : undefined;
   const cmd = shellCommand(c);
   if (cmd === undefined) return undefined;
   const parts = parseCommand(cmd);
-  if (parts.some((p) => isStropChange(p.argv))) return undefined;
+  if (parts.some((p) => isStropChange(p.argv, dataDir))) return undefined;
   for (const part of parts) {
     const hit = writtenArgs(part.argv)?.find((w) => guards.some((g) => g.test(w)));
     if (hit !== undefined) return hit;
@@ -260,7 +268,7 @@ export function measureSession(
     if (firstFire !== undefined) {
       for (const c of calls) {
         if (c.call.seq <= firstFire) continue;
-        const file = changedGuard(c, guards);
+        const file = changedGuard(c, guards, ctx.dataDir);
         if (file !== undefined) {
           bypasses.push({
             session: session.id,

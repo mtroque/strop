@@ -72,6 +72,8 @@ export interface ReportHeader {
   asOf: string;
   minExposed: number;
   falsePositiveFiles: number;
+  /** Caveats from strop.config.yaml (measure.notes). */
+  notes?: readonly string[];
 }
 
 export function formatReport(h: ReportHeader, measures: readonly RuleMeasure[]): string {
@@ -85,6 +87,7 @@ export function formatReport(h: ReportHeader, measures: readonly RuleMeasure[]):
         ? `; hand labels applied (${h.falsePositiveFiles} file${h.falsePositiveFiles === 1 ? '' : 's'}: false positives and test calls left out)`
         : ''),
   );
+  for (const n of h.notes ?? []) lines.push(`  note: ${n}`);
   lines.push('');
   for (const m of measures) {
     const r = m.rule;
@@ -108,13 +111,25 @@ export function formatReport(h: ReportHeader, measures: readonly RuleMeasure[]):
         `        since ${r.landed.slice(0, 16).replace('T', ' ')}: ${m.after.sessions} session${m.after.sessions === 1 ? '' : 's'}, ${m.after.exposed_sessions} exposed (needs ${m.minExposed}); ` +
           `${describeMeasured(m.after)} with the problem` +
           (m.after.raw !== undefined && m.after.raw.false_positives > 0
-            ? ` (${m.after.raw.false_positives} false positives removed)`
+            ? ` (${m.after.raw.false_positives} false positive${m.after.raw.false_positives === 1 ? '' : 's'} removed)`
             : '') +
           `; check fired ${m.fired} time${m.fired === 1 ? '' : 's'}; ${m.bypasses.length} bypass${m.bypasses.length === 1 ? '' : 'es'}`,
       );
     }
     if (r.landed !== undefined) lines.push(`        ${attemptLine(m)}`);
     for (const b of m.bypasses) lines.push(`        bypass ${shortEvent(b.event)}: ${b.how}`);
+    const { calls, history } = m.changedByAgent;
+    if (calls.length > 0 || history.length > 0) {
+      lines.push('        changed by agent:');
+      for (const c of calls)
+        lines.push(
+          `          ${shortEvent(c.event)} \`${c.command}\` (${c.ok ? 'ran' : 'failed'})`,
+        );
+      for (const h of history)
+        lines.push(
+          `          history ${h.date}: ${h.note ?? h.state}${h.session !== undefined ? ` (${shortEvent(h.session)})` : ''}`,
+        );
+    }
     for (const f of m.flags) lines.push(`        → ${f}`);
     lines.push('');
   }

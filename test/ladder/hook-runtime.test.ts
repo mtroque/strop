@@ -58,6 +58,8 @@ const BYPASS = [
   'git commit -anm x',
   'git -C repo commit -n -m x',
   'HUSKY=0 git commit -m x',
+  'env -u CLAUDECODE git commit --no-verify -m x',
+  'env -C repo HUSKY=0 git commit -m x',
   'export HUSKY=0 && git commit -m x',
   'SKIP=lint git commit -m x',
   'git -c core.hooksPath=/dev/null commit -m x',

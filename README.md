@@ -64,6 +64,10 @@ A rule is only useful if the problem stops. Strop counts recurrences only in lat
 - **dormant**: no exposure for a long time.
 - **unwired**: a lint rule whose files are in place but which ESLint doesn't enable yet, so it isn't counted as active.
 
+"Clearly below" has one exact meaning: at most half the share of exposed sessions before, compared on whole counts, and the report prints the threshold it needed (PLAN.md §2 gives the reasoning).
+
+Agents can't approve their own way out. Strop records whether each rule change (approve, apply, retire, …) ran from inside an agent session. Weakening a rule (retiring it, moving it to a softer rung, a hook that blocks less) needs a person at a terminal typing the rule id; `--yes` isn't enough. The report lists every rule change an agent session ran under "changed by agent", and one that weakened a rule counts as a bypass.
+
 Soft rules that hold are flagged in every report for another try at turning them into a hook, lint rule or gate. Over time, more of your guardrails are checks rather than instructions, and "done" means more.
 
 ## Demo
@@ -125,7 +129,7 @@ R-0003  ACTIVE     rung 5 (instruction rule)  Claim only what the last run showe
         attempts per exposed session: before 0.7 (2 in 3); since 0.4 (3 in 8: 0 blocked, 3 got through)
 
 R-0004  RECURRING  rung 1 (environment)  just must be on PATH for non-interactive shells
-        4/6 sessions (67%), 4/10 calls (40%), not clearly below before (5/5 sessions (100%), 5/10 calls (50%))
+        4/6 sessions (67%), 4/10 calls (40%), not clearly below before (5/5 sessions (100%), 5/10 calls (50%); needs ≤ 50% of sessions)
         before: 5/5 sessions (100%), 5/10 calls (50%) with the problem
         since 2026-01-10 00:00: 14 sessions, 6 exposed (needs 5); 4/6 sessions (67%), 4/10 calls (40%) with the problem; check fired 0 times; 0 bypasses
         attempts per exposed session: before 1.0 (5 in 5); since 0.7 (4 in 6: 0 blocked, 4 got through)

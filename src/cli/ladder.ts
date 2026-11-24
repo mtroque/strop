@@ -15,6 +15,8 @@ import { Repo } from '../git/repo.js';
 import { readLinks } from '../git/store.js';
 import { applyChanges, renderAll, unifiedDiff } from '../ladder/ops.js';
 import { lintWiring } from '../ladder/wiring.js';
+import { blockExamples, weakerHook } from '../ladder/weaker.js';
+import { humanApproval, stamp, terminalIo, type Approval } from '../registry/approval.js';
 import {
   approvedRule,
   buildProposal,
@@ -27,6 +29,7 @@ import {
 } from '../ladder/proposal.js';
 import { defaultExposure, fittingRungs, recurrenceFor, type Cluster } from '../ladder/templates.js';
 import { measureBaseline } from '../measure/baseline.js';
+import { isFalsePositive, readLabels } from '../measure/labels.js';
 import {
   RUNG_NAMES,
   Rung,
@@ -57,6 +60,17 @@ function latestFindings(dataDir: string, cmd: Command): Finding[] {
   return latest.findings;
 }
 
+/** The latest findings, without those hand-labeled false positives: they are no evidence. */
+function evidenceFindings(project: string, dataDir: string, cmd: Command): Finding[] {
+  const findings = latestFindings(dataDir, cmd);
+  try {
+    const labels = readLabels(project, loadConfig(project).measure.labels);
+    return findings.filter((f) => !isFalsePositive(labels, f));
+  } catch (e) {
+    return cmd.error(`error: ${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+
 function instructionFile(project: string): string {
   if (existsSync(join(project, 'CLAUDE.md'))) return 'CLAUDE.md';
   if (existsSync(join(project, 'AGENTS.md'))) return 'AGENTS.md';
@@ -75,6 +89,54 @@ function contextFor(project: string, dataDir: string) {
     checks: config.detect.checks.map((c) => ({ kind: c.kind, regex: c.regex, flags: c.flags })),
     instructionFile: instructionFile(project),
   };
+}
+
+/** For a weakening change, a human approval, or exit with why there is none. */
+async function approvalFor(
+  weakens: string | undefined,
+  ruleId: string,
+  what: string,
+  by: string,
+  cmd: Command,
+): Promise<Approval | undefined> {
+  if (weakens === undefined) return undefined;
+  console.log(`${ruleId}: this change weakens the rule: ${weakens}`);
+  const a = await humanApproval(ruleId, what, by, terminalIo());
+  if ('refused' in a) return cmd.error(`error: ${a.refused}`);
+  return a;
+}
+
+/** The hook a proposal would write, if it writes one over the rule's installed hook. */
+function newHook(
+  p: Proposal,
+  rule: Rule,
+): { path: string; content: string; corpus: string[] } | undefined {
+  if (rule.artifact.kind !== 'claude-code-hook') return undefined;
+  const op = p.ops.find((o) => o.op === 'create' && o.path === rule.artifact.path);
+  if (op?.op !== 'create') return undefined;
+  const test = p.ops.find((o) => o.op === 'create' && o.path.endsWith('.test.mjs'));
+  return {
+    path: op.path,
+    content: op.content,
+    corpus: blockExamples(test?.op === 'create' ? test.content : undefined),
+  };
+}
+
+/** How applying the proposal would weaken the installed rule, if it would. */
+function weakerChange(p: Proposal, rule: Rule, project: string): string | undefined {
+  const hook = newHook(p, rule);
+  if (hook === undefined) return undefined;
+  const cmd = weakerHook(project, hook.path, hook.content, hook.corpus);
+  return cmd !== undefined
+    ? `the new hook lets \`${cmd}\` through, which the installed one blocks`
+    : undefined;
+}
+
+/** How approving the proposal would weaken the rule it replaces, if it would. */
+function weakening(p: Proposal, existing: Rule, project: string): string | undefined {
+  if (p.rung > existing.rung)
+    return `it moves the rule from rung ${existing.rung} to the softer rung ${p.rung}`;
+  return weakerChange(p, existing, project);
 }
 
 function isoTime(v: string): string {
@@ -140,7 +202,7 @@ export function registerLadder(program: Command): void {
         cmd: Command,
       ) => {
         const { project, dataDir } = paths(flags);
-        const findings = latestFindings(dataDir, cmd);
+        const findings = evidenceFindings(project, dataDir, cmd);
         const clusters = clustersOf(findings);
         if (flags.refresh !== undefined) flags.promote = flags.refresh;
         if (target === undefined && flags.promote === undefined) {
@@ -219,13 +281,17 @@ export function registerLadder(program: Command): void {
     .option('--by <name>', 'who approved it', 'owner')
     .option('--project <dir>', 'the project', '.')
     .option('--data-dir <dir>', 'where Strop keeps its data (default: <project>/.strop)')
-    .action((id: string, flags: Common & { by: string }, cmd: Command) => {
-      const { dataDir } = paths(flags);
+    .action(async (id: string, flags: Common & { by: string }, cmd: Command) => {
+      const { project, dataDir } = paths(flags);
       const p = readProposal(dataDir, id);
       if (p === undefined) cmd.error(`error: no proposal ${id} in ${dataDir}`);
       if (p.status !== 'open') cmd.error(`error: ${id} is already ${p.status}`);
       const existing = p.promotes !== null ? readRule(dataDir, p.promotes) : undefined;
+      const weakens = existing !== undefined ? weakening(p, existing, project) : undefined;
+      const approval = await approvalFor(weakens, p.rule.id, 'approve it', flags.by, cmd);
       const rule = approvedRule(p, existing, flags.by);
+      const last = rule.history.pop();
+      if (last !== undefined) rule.history.push(stamp(last, weakens, approval));
       const file = writeRule(dataDir, rule);
       saveStatus(dataDir, p, 'approved');
       const verb =
@@ -260,7 +326,10 @@ export function registerLadder(program: Command): void {
         if (p === undefined) cmd.error(`error: no proposal for ${id} in ${dataDir}`);
         if (p.status === 'open')
           cmd.error(`error: ${p.id} is not approved yet; \`strop approve ${p.id}\` first`);
+        let applyApproval: Approval | undefined;
         const changes = renderAll(p.ops, project);
+        const current = readRule(dataDir, p.rule.id);
+        const weakens = current !== undefined ? weakerChange(p, current, project) : undefined;
         if (changes.length === 0) {
           console.log(`${p.rule.id}: the project already has these changes; nothing to write`);
         } else {
@@ -278,6 +347,8 @@ export function registerLadder(program: Command): void {
               return;
             }
           }
+          // A change that weakens the rule needs a human, whatever --yes says.
+          applyApproval = await approvalFor(weakens, p.rule.id, 'apply it', 'owner', cmd);
           applyChanges(changes, project);
           saveStatus(dataDir, p, 'applied');
           console.log(
@@ -289,7 +360,13 @@ export function registerLadder(program: Command): void {
         const landed = flags.landed ?? new Date().toISOString();
         const history = [...r.history];
         if (changes.length > 0)
-          history.push({ date: today(), state: r.state, note: `applied ${p.id}` });
+          history.push(
+            stamp(
+              { date: today(), state: r.state, note: `applied ${p.id}` },
+              weakens,
+              applyApproval,
+            ),
+          );
         let next: Rule = { ...r, history };
         if (r.artifact.eslint_rule !== undefined) {
           const w = lintWiring(project, r.artifact.eslint_rule, exposurePaths(r));
@@ -350,7 +427,7 @@ export function registerLadder(program: Command): void {
           : '';
         if (!text.includes(marker))
           cmd.error(`error: ${flags.file} has no <!-- ${marker} --> marker`);
-        const findings = latestFindings(dataDir, cmd);
+        const findings = evidenceFindings(project, dataDir, cmd);
         const [detector = '', ...rest] = flags.pattern.split('/');
         const fs = findings.filter(
           (f) =>
@@ -386,7 +463,13 @@ export function registerLadder(program: Command): void {
           instruction: { file: flags.file, marker },
           promotion_attempts: [],
           state: 'active',
-          history: [{ date: today(), state: 'active', rung: 5, note: 'adopted' }],
+          history: [
+            stamp(
+              { date: today(), state: 'active', rung: 5, note: 'adopted' },
+              undefined,
+              undefined,
+            ),
+          ],
         };
         console.log(
           `${rule.id} adopted: rung 5 (instruction rule), ${fs.length} findings as evidence; wrote ${writeRule(dataDir, rule)}`,
@@ -412,7 +495,7 @@ export function registerLadder(program: Command): void {
       const findings = latestFindings(dataDir, cmd);
       const ctx = (() => {
         try {
-          return measureContext(project);
+          return measureContext(project, dataDir);
         } catch (e) {
           return cmd.error(`error: ${e instanceof Error ? e.message : String(e)}`);
         }
