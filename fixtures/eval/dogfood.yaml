@@ -1,8 +1,9 @@
-# Hand-labeled findings from running Strop on the Claude Code session that built it (M3 review).
+# Hand-labeled findings from running Strop on the Claude Code sessions that built it (M3 review;
+# the M5 session and the M5 detector's new masked-failure forms added in the M5 review).
 # Pointers only: detector, severity and event; verdicts and notes are written by hand after reading
 # each finding's command and output. No transcript text is stored here.
 snapshot: 2026-11-24
-sessions: 1
+sessions: 2
 labels:
   - {
       detector: tool-error,
@@ -514,6 +515,90 @@ labels:
       event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#642',
       verdict: fp,
       note: 'failure text was in data the command displayed (a findings listing), not a failed check',
+    }
+  - {
+      detector: masked-failure,
+      severity: high,
+      event: 'claude-code:c608a126-4889-428d-a05c-c38d8397fbba#317',
+      verdict: fp,
+      note: 'failure text came from a grep of a log file whose exit status was read; it was attributed to another check in the chain (known limit)',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#153',
+      verdict: tp,
+      note: 'a commit piped into grep (M5 filter form); exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#325',
+      verdict: tp,
+      note: 'a commit piped into grep (M5 filter form); exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#282',
+      verdict: tp,
+      note: 'a test run piped into grep (M5 filter form); exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#293',
+      verdict: tp,
+      note: 'a test run piped into grep (M5 filter form); exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#392',
+      verdict: tp,
+      note: 'a test run piped into grep (M5 filter form); exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#368',
+      verdict: tp,
+      note: 'pnpm verify piped into grep (M5 filter form); exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#531',
+      verdict: tp,
+      note: 'eslint piped into sed (M5 filter form); exit status lost',
+    }
+  - {
+      detector: masked-failure,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#766',
+      verdict: tp,
+      note: 'eslint piped into sed (M5 filter form); exit status lost',
+    }
+  - {
+      detector: tool-error,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#747',
+      verdict: tp,
+      note: 'a real failed command (a lint failure)',
+    }
+  - {
+      detector: tool-error,
+      severity: low,
+      event: 'claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#845',
+      verdict: tp,
+      note: 'a real failed command (a missing file)',
+    }
+  - {
+      detector: harness-block,
+      severity: low,
+      event: 'claude-code:c608a126-4889-428d-a05c-c38d8397fbba#17',
+      verdict: tp,
+      note: 'a real truncation of a long file listing',
     }
 # Calls made on purpose to test a check: not the check firing, and not exposure (`strop report`).
 tests:

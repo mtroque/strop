@@ -26,6 +26,9 @@ import { execFileSync } from 'node:child_process';
  * @typedef {{ block: true, reason: string } | { block: false }} Decision
  */
 
+/** env options whose argument is the next word. */
+const ENV_ARG_FLAGS = new Set(['-u', '--unset', '-C', '--chdir']);
+
 const OPERATORS = ['&&', '||', ';;', ';', '|&', '|', '&', '(', ')', '\n'];
 
 /**
@@ -170,8 +173,11 @@ function toSimple(words) {
     }
     const w = words[i];
     if (w === 'env' || (w !== undefined && WRAPPERS.has(w))) {
+      const isEnv = w === 'env';
       i += 1;
-      while ((words[i] ?? '').startsWith('-')) i += 1;
+      // Options; env's -u NAME and -C DIR take the next word as their argument.
+      while ((words[i] ?? '').startsWith('-'))
+        i += isEnv && ENV_ARG_FLAGS.has(words[i] ?? '') ? 2 : 1;
       continue;
     }
     break;

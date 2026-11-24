@@ -12,3 +12,7 @@ exclude:
 measure:
   labels:
     - fixtures/eval/dogfood.yaml
+  notes:
+    - >-
+      measurements from this repo are biased: the agent here is building the rules it is measured
+      on. Launch numbers come from other repos (Tablekeeper first).

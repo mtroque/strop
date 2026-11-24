@@ -6,7 +6,7 @@ soft: false
 why_not_higher: null
 added: 2026-11-23
 approved_by: owner
-proposal: P-0004
+proposal: P-0005
 evidence:
   - finding: f_2026-11-23_d7e1
     event: claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#11
@@ -68,6 +68,9 @@ evidence:
   - finding: f_2026-11-23_6222
     event: claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#145
     sha256: 3438215c652d9efcfcfc2a4a4d198265dfaf5f77552a5c6ff7a4bb9d024a7dc4
+  - finding: f_2026-11-23_8a1a
+    event: claude-code:f4baa44d-4b05-42e9-a6a8-75816fdbbd39#147
+    sha256: 78a35e102ad101a3c1e072b51ddbf9701608075a4dc2eb667a18209dc6316aff
 artifact:
   kind: claude-code-hook
   path: .claude/hooks/strop-R-0001.mjs
@@ -90,32 +93,36 @@ baseline:
   sessions: 1
   exposed_sessions: 1
   sessions_with_recurrence: 1
-  exposed_calls: 128
-  recurring_calls: 67
+  exposed_calls: 144
+  recurring_calls: 75
   rate: 1
   call_rate: 0.52
+  attempts: 75
+  attempt_rate: 75
   raw:
-    recurrences: 71
+    recurrences: 79
     false_positives: 4
   measured: 2026-11-24
-  note: the one session that built Strop through M4 (its first 778 events, scanned just before the
-    hook landed); R-0001 was a soft rule in CLAUDE.md from its middle on. The 4 false positives are
-    the masked-failure findings labeled fp in fixtures/eval/dogfood.yaml (failure-looking text in
-    displayed data).
+  note: the session that built Strop through M4, all of it (it started before the hook
+    landed, so the hook was never loaded in it), measured with the M5 masked-failure
+    detector, which also finds checks piped into grep or sed. Restated in the M5 review
+    from the M4-detector count over its first 778 events, which was 1 of 1 exposed
+    sessions and 67 of 128 exposed calls (71 findings, 4 false positives). False positives
+    are the masked-failure findings labeled fp in fixtures/eval/dogfood.yaml.
 landed: 2026-11-23T16:24:09.000Z
 since_landed:
   sessions: 1
   exposed_sessions: 1
   sessions_with_recurrence: 0
-  exposed_calls: 24
+  exposed_calls: 41
   recurring_calls: 0
   rate: 0
   call_rate: 0
   attempts: 0
   attempt_rate: 0
   raw:
-    recurrences: 0
-    false_positives: 0
+    recurrences: 1
+    false_positives: 1
   measured: 2026-11-24
   bypasses: 0
   fired: 0
@@ -155,3 +162,14 @@ history:
   - date: 2026-11-24
     state: active
     note: applied P-0004
+  - date: 2026-11-24
+    state: active
+    rung: 2
+    note: regenerated at rung 2 (P-0005)
+    initiated: agent
+    session: claude-code:c608a126-4889-428d-a05c-c38d8397fbba
+  - date: 2026-11-24
+    state: active
+    note: applied P-0005
+    initiated: agent
+    session: claude-code:c608a126-4889-428d-a05c-c38d8397fbba
