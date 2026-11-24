@@ -18,7 +18,8 @@ export type HarnessKind =
   | 'classifier-blocked'
   | 'user-rejected'
   | 'interrupted'
-  | 'truncated';
+  | 'truncated'
+  | 'hook-blocked';
 
 /** Messages that replace a tool's result. Tried in order, against the start of an error result. */
 const BLOCKS: readonly { kind: HarnessKind; regex: RegExp }[] = [
@@ -43,6 +44,12 @@ const BLOCKS: readonly { kind: HarnessKind; regex: RegExp }[] = [
   },
 ];
 
+/**
+ * A PreToolUse hook that blocked the call (exit 2): the result is the hook's message, and the
+ * command never ran. Not a harness problem; measurement counts it as the rule's check firing.
+ */
+const HOOK_BLOCKED = /^PreToolUse:\S+ hook error: /;
+
 /** How far into an error result a block message may start. */
 const BLOCK_HEAD = 300;
 
@@ -54,6 +61,7 @@ const INTERRUPTED = /^\[Request interrupted(?: by user)?[^\]]*\]/;
 /** The harness condition a tool result reports, if any. */
 export function harnessKindOfResult(text: string, isError: boolean): HarnessKind | undefined {
   if (isError) {
+    if (HOOK_BLOCKED.test(text)) return 'hook-blocked';
     const head = text.slice(0, BLOCK_HEAD);
     const block = BLOCKS.find((b) => b.regex.test(head));
     if (block !== undefined) return block.kind;

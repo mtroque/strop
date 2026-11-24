@@ -152,6 +152,18 @@ export class SessionBuilder {
     });
   }
 
+  /**
+   * A Bash call that a PreToolUse hook blocked (exit 2), recorded the way Claude Code does: an
+   * error result holding the hook's command and message. The command never ran.
+   */
+  blocked(command: string, hook: string, message: string, opts: StepOptions = {}): this {
+    return this.tool(
+      'Bash',
+      { command },
+      { out: `PreToolUse:Bash hook error: [${hook}]: ${message}\n`, isError: true, ...opts },
+    );
+  }
+
   /** A Read tool call. The result is line-numbered like Claude Code's. */
   read(filePath: string, content: string, opts: StepOptions = {}): this {
     const numbered = content

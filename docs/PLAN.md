@@ -137,9 +137,9 @@ For each finding cluster, `strop propose` walks the ladder from the top and stop
 
 - `propose` writes proposals to `.strop/proposals/<id>/` (a description, the evidence, the generated files and a unified diff for the target project).
 - `strop approve <id>` moves it into the registry as a rule with `status: active`.
-- `strop apply <id>` shows the diff and writes it only after confirmation, or the user applies it by hand.
+- `strop apply <id>` shows the diff and writes it only after confirmation, or the user applies it by hand. It records when the check landed. A lint rule is approved `unwired` and becomes `active` only when `apply` (rerun after wiring) finds ESLint enabling it.
 - `strop adopt` registers an instruction-file rule written by hand (it already carries a `strop:soft` marker) as a rung-5 rule with evidence, so it can be measured and promoted. `strop propose --promote <rule>` proposes a harder rung for an existing rule; the rule keeps its id, evidence and baseline. `strop propose --refresh <rule>` regenerates a rule's files at its rung from the current templates, as a proposal to review and apply like any other.
-- `strop baseline <rule>` records the rule's recurrence rate per exposed session before its check lands, for M5 to compare against.
+- `strop baseline <rule>` records the rule's recurrence per exposed session over the sessions before its check landed (§2, Measurement), for `strop report` to compare against.
 - Nothing is ever written outside `.strop/` without `apply` and a confirmation.
 
 ### Rule registry
@@ -149,18 +149,25 @@ One YAML file per rule in `.strop/rules/`. It's meant to be committed, so it hol
 ### Measurement
 
 - **Exposure first.** A rule declares when a later session was *exposed* to the problem: it ran a matching command, edited a matching path, or hit the same trigger. Recurrence counts only exposed sessions. The audits showed why: "zero recurrences" meant nothing when no later session ran in a worktree.
+- **Per exposed session** (M4 review). For each exposed session Strop records how many exposed calls it made (checks run, commits, installs, …), how many of them the problem hit, and whether it happened at all. Rates are the share of exposed sessions with the problem, and the share of exposed calls; a session with twenty masked commands is one session with the problem, not twenty recurrences. Findings hand-labeled false positives (files listed under `measure.labels` in `strop.config.yaml`, pointers only) are removed; the raw counts are kept beside them. The same files list *test* calls under `tests:`: a command run on purpose to see a check block it is not the check firing and not exposure.
+- **Before and after.** `strop apply` records when the rule's check *landed* (`--landed` for a change applied earlier or by hand). The baseline (`strop baseline`) covers the sessions that started before it; `strop report` judges the sessions that started after. A session that started before is never "after", since Claude Code reads hooks at session start. Regenerating a rule at its own rung (`--refresh`) keeps its landing time.
+- **Too little data.** A rule is judged only after **N = 5** exposed sessions since it landed (`stopped_when.min_exposed`, default 5). Below N it stays `active`, neither `holding` nor `recurring`, and `strop report` prints N and the count so far. Why five: if a rule had no effect and the problem still hit half the exposed sessions, five clean ones in a row would happen about 3% of the time (0.5⁵); R-0001's problem hit every exposed session before it. Fewer sessions say little, and more would leave most rules unjudged for weeks.
+- **Thin baselines.** Comparing before and after needs N exposed sessions on both sides. When the baseline has fewer (or there is none), recurrences after N exposed sessions leave the rule `active`: the report shows the numbers, marks the baseline "below N", says there is too little data to compare, and suggests neither promoting nor retiring.
+- **Blocked calls and attempts.** A call a hook blocked never ran: detectors skip it, and measurement counts it as the rule's check *firing*. Alongside the problem rate, the report shows *attempts* per exposed session, before and since: calls the check blocked plus those that got through (recurrences and evasions). Before a check exists every attempt gets through, so a baseline without the count uses its recurring calls. A holding rule hides the problem; the attempt rate shows whether the agent stopped trying. No state depends on it yet.
 - **States:**
-  - `active`: too little exposure to judge (fewer than `minExposed`, default 5).
-  - `holding`: exposed sessions since the rule was added show no recurrence.
-  - `recurring`: recurrences continue at a rate not clearly below the rate before.
-  - `bypassed`: the rule's check fired, and in the same session a workaround detector found its target being changed. This covers the case from the audits where a gate fired and the agent deleted what it checked.
-  - `dormant`: no exposure for a long window (default 60 days).
+  - `unwired`: a lint rule whose files are in place but which the project's ESLint does not enable (checked with `eslint --print-config` on a file it covers). Not measured until `strop apply` finds it enabled.
+  - `active`: not applied yet; fewer than N exposed sessions since it landed; recurrences with a baseline below N (too little data to compare); or recurrences clearly below the baseline but not stopped.
+  - `holding`: at least N exposed sessions since it landed, with no more recurring calls than `stopped_when.max_recurrences` (default 0).
+  - `recurring`: recurrences continue at a rate not clearly below the rate before, measured over a baseline of at least N exposed sessions. "Clearly below" means at most half the baseline, both per exposed session and per exposed call.
+  - `bypassed`: a recurrence got past the rule's check, or the check fired and in the same session its files were changed. The first: for a hook rule, Strop runs the installed hook on each recurring command; one it lets through (a masked command written another way: `|&`, `bash -c "… | tail"`, `| grep`, `|| echo`) is a bypass, not a recurrence. The second covers the case from the audits where a gate fired and the agent deleted what it checked: an edit, write or writing command (`rm`, `mv`, `sed -i`, a redirect, …) on the rule's files, `.claude/settings.json` for a hook, the ESLint config for a lint rule, or the git hooks for a gate. Strop's own changes don't count: `strop apply`, `propose` or `approve` however Strop is invoked, and copying a generated file out of `.strop/proposals/`. Bypasses are judged however few sessions there are.
+  - `dormant`: no exposed session for a long window (`measure.dormantDays`, default 60).
+  - `retired`: retired by hand.
 - **Retiring and promoting:**
-  - A prose rule (rung 5) or hook that stays `recurring` after `minExposed` sessions is flagged as not helping, with two options: promote to a harder rung, or retire.
+  - A rule that stays `recurring` after N exposed sessions is flagged as not helping, with two options: promote to a harder rung (`strop propose --promote`), or retire (`strop retire <rule> --reason …`).
   - A `bypassed` rule is flagged for a stronger check covering the bypass.
-  - A rung-5 rule that is `holding` is flagged every report for a try at a check: "this has held; can it be a hook or gate now?"
-  - Retiring always needs approval.
-- **Report:** `strop report` prints per rule its rung, state, exposed sessions and recurrences (before and after), and over time the share of active rules at rungs 1 to 4.
+  - A rung-5 rule that is `holding` is flagged every report for a try at a check: "this has held; can it be a hook or gate now?", and the attempt is recorded in its `promotion_attempts`.
+  - Retiring always needs approval: `strop retire` asks, or takes `--yes`, and records who and why. It leaves the rule's files in place.
+- **Report:** `strop report` prints per rule its rung, state and why, exposed sessions against N, recurrences before and since it landed, how often the check fired, the bypasses, and what to do; then the share of rules in force at rungs 1 to 4, over time (from each rule's history). It records the state, the measurement behind it and any state change in the rule file (`--no-write` to only print; `--as-of` to measure as of a given time, for fixtures).
 
 ### Privacy
 
@@ -179,7 +186,8 @@ One YAML file per rule in `.strop/rules/`. It's meant to be committed, so it hol
 ```
 strop/
   src/
-    cli/              # commands: scan, digest, findings, propose, approve, apply, report, check
+    cli/              # commands: scan, digest, findings, check, propose, approve, apply, adopt,
+                      # baseline, rules, report, retire
     adapters/
       types.ts        # Event, SessionSource, Adapter
       claude-code/    # locate, parse, normalize
@@ -258,14 +266,15 @@ recurrence:                             # what counts as the problem happening a
 stopped_when:
   min_exposed: 5
   max_recurrences: 0
-state: active                           # active | holding | recurring | bypassed | dormant | retired
+landed: 2026-11-20T15:02:00Z            # when the check took effect (strop apply)
+state: active                           # unwired | active | holding | recurring | bypassed | dormant | retired
 history:
-  - { date: 2026-11-20, state: active }
+  - { date: 2026-11-20, state: active, rung: 1, note: approved P-0003 }
 ```
 
 A rung-5 rule adds `instruction: { file: CLAUDE.md, marker: "strop:soft rule:R-0012" }` and `promotion_attempts: []`. Each report that finds it `holding` appends a dated attempt record (proposed, rejected because…). When it is promoted, its paragraph is replaced by a one-line pointer to the check, marked `<!-- strop:rule:R-0012 -->`.
 
-A rule may carry `baseline: { measured, sessions, exposed_sessions, sessions_with_recurrence, recurrences, rate, note }`, recorded by `strop baseline` before its check lands.
+A rule may carry `baseline: { measured, sessions, exposed_sessions, sessions_with_recurrence, exposed_calls, recurring_calls, rate, call_rate, raw: { recurrences, false_positives }, note }`, recorded by `strop baseline` over the sessions before its check landed; `rate` is per exposed session and `call_rate` per exposed call. `strop report` records the same counts for the sessions since, with `bypasses` and `fired`, as `since_landed`, and adds a history entry when the state changes. A lint rule's `artifact` names the ESLint rule that must be enabled (`eslint_rule`); a retired rule carries `retired: { date, by, reason }`.
 
 Findings carry optional `facts` (short key/values such as the kind of bypass, the tool or the category). Findings cluster on detector plus these, and the fix templates read them.
 
@@ -371,3 +380,9 @@ After v1:
 14. **Harness versions:** the coverage report lists the agent versions seen and warns when they differ from the version the harness strings came from.
 15. **R-0001 promoted in M4** (M3 review) as the first dogfooded rule: a `PreToolUse` hook scoped to check, commit and install commands (masked-failure's classifier) that blocks piping into `tail`/`head` and `|| true`, allows redirecting to a file, and suggests the redirect. Its recurrence rate per exposed session is recorded as a baseline before the hook lands.
 16. **Pre-commit check** (M3 review): `strop check --staged --fail-on high` runs in this repo's pre-commit hook, with paths to skip set in `strop.config.yaml` (`exclude`), not hardcoded.
+17. **Measure per exposed session** (M4 review): record masked calls out of exposed calls, and whether it happened at all, per exposed session; never one recurrence per finding. Hand-labeled false positives are removed and raw counts kept. R-0001's baseline restated that way: 1 of 1 exposed sessions, 67 of 128 exposed calls (71 findings, 4 false positives).
+18. **N = 5 exposed sessions** (M4 review) before a rule can be `holding` or `recurring`; below that it is `active`, and `strop report` shows N. The same N applies to the baseline (M5 review): with fewer exposed sessions before, there is too little data to compare, and Strop neither calls the rule recurring nor suggests promoting or retiring it.
+19. **Bypasses are not recurrences** (M4 review): a recurrence the rule's check lets through counts as `bypassed`. The `masked-failure` detector finds more masking forms than R-0001's hook blocks (`|&`, nested shells, other filters, `|| echo`) so the difference shows.
+20. **Lint rules are wired before they are active** (M4 review): `apply` checks with `eslint --print-config`; until it passes the rule is `unwired`. Proposal notes say that pairing a lint rule with the rung-4 gate closes the file-wide `eslint-disable` gap.
+21. **Checks fail loudly** (M4 review): a generated gate whose `strop` is missing (or is another package's binary) stops the commit with a message; a generated hook that gets input it can't read or crashes prints a warning naming its rule (exit 1, which Claude Code shows without blocking).
+22. **Attempts are reported, not judged** (M5 review): blocked attempts plus those that got through, per exposed session, before and since. Calls labeled tests of a check are left out, and Strop's own changes to a rule's files are never bypasses.

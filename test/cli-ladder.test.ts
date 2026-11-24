@@ -213,8 +213,9 @@ describe('adopt, baseline, promote', () => {
       sessions: 1,
       exposed_sessions: 1,
       sessions_with_recurrence: 1,
-      recurrences: 1,
+      recurring_calls: 1,
       rate: 1,
+      raw: { recurrences: 1, false_positives: 0 },
       note: 'one fixture session',
     });
   });

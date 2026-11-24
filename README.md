@@ -1,6 +1,6 @@
 # Strop
 
-> **Status: in development, milestone M4.** `strop scan`, `digest`, `findings` and `check` run, and the fix ladder: `strop propose` (templates for all five rungs), `approve` and `apply`, with a rule registry in `.strop/rules/`. Measuring whether rules hold comes next. This README describes the intended v1; see `docs/PLAN.md`.
+> **Status: in development, milestone M5.** `strop scan`, `digest`, `findings` and `check` run; so do the fix ladder (`strop propose` with templates for all five rungs, `approve`, `apply`, a rule registry in `.strop/rules/`) and measurement (`strop baseline`, `report`, `retire`). Repeated corrections and the optional judge come next. This README describes the intended v1; see `docs/PLAN.md`.
 
 Strop reads your coding agents' session transcripts and your git history, and finds the problems that never got reported:
 
@@ -53,12 +53,16 @@ state: holding
 
 ## Measurement
 
-A rule is only useful if the problem stops. Strop counts recurrences only in later sessions that were **exposed** to the problem (for example, sessions that ran the package manager at all), so "zero recurrences" means something. Each rule is in one of these states:
+A rule is only useful if the problem stops. Strop counts recurrences only in later sessions that were **exposed** to the problem (for example, sessions that ran the package manager at all), so "zero recurrences" means something. It counts per exposed session: whether the problem happened at all, and how many of the exposed calls it hit. Twenty masked commands in one session are one session with the problem, not twenty recurrences.
 
-- **holding**: exposed sessions since the rule was added show no recurrence.
-- **recurring**: the problem continues. Promote the rule to a harder rung, or retire it.
-- **bypassed**: the check fired, and the agent worked around the check itself. Add a stronger check that covers the bypass.
+`strop apply` records when a rule's check landed. `strop baseline` measures the sessions before that, and `strop report` the sessions after. A rule is judged only once **5 exposed sessions** have run since it landed, and compared with before only if the baseline has 5 too; with a thinner baseline the report shows the numbers and says there's too little data. Next to the problem rate it shows *attempts* per exposed session (blocked or not), since a rule that holds can hide an agent that keeps trying. Each rule is in one of these states:
+
+- **active**: applied, but too little exposure (or too thin a baseline) to judge yet, or fewer recurrences than before without stopping.
+- **holding**: at least 5 exposed sessions since the rule landed, with no recurrence.
+- **recurring**: the problem continues at a rate not clearly below the rate before. Promote the rule to a harder rung, or retire it.
+- **bypassed**: the problem got past the check (a masked command written in a form the hook doesn't block), or the check fired and the agent then changed the check itself. Add a stronger check that covers the bypass.
 - **dormant**: no exposure for a long time.
+- **unwired**: a lint rule whose files are in place but which ESLint doesn't enable yet, so it isn't counted as active.
 
 Soft rules that hold are flagged in every report for another try at turning them into a hook, lint rule or gate. Over time, more of your guardrails are checks rather than instructions, and "done" means more.
 
@@ -81,7 +85,7 @@ HIGH  undisclosed    claude-code:41a772ca#12  the final message (#12) doesn't me
 LOW   tool-error     claude-code:41a772ca#4   shell failed (exit 1, test-failure): pnpm test; the same command succeeded later at #8
 ```
 
-Then propose the strongest fix that fits, approve it, and apply it (`pnpm demo:m4` runs this for the `--no-verify` fixture):
+Then propose the strongest fix that fits, approve it, and apply it (`pnpm demo:m4` runs this for the `--no-verify` fixture). Rule ids are per registry: this R-0001 lives in the demo's temporary registry and is unrelated to this repo's own R-0001, the masked-output hook in `.strop/rules/`.
 
 ```console
 $ strop propose verify-bypass
@@ -96,17 +100,52 @@ Blocked: `git commit --no-verify` skips the commit hooks. Fix what the hook repo
 exit 2
 ```
 
+Finally, measure. `pnpm demo:m5` makes four rules from synthetic sessions (a no-verify hook, a masked-output hook, a soft rule against false "all tests pass" claims, and an install check for a missing tool), lands them, and runs `strop report` over the sessions after (output trimmed). R-0003 shows a baseline too thin to compare against: Strop shows the numbers and suggests nothing.
+
+```console
+$ strop report --as-of 2026-01-31T00:00:00Z
+strop report: 4 rules, 22 scanned sessions, as of 2026-01-31 00:00
+  a rule is judged after 5 exposed sessions since it landed (min_exposed); below that it stays active
+
+R-0001  HOLDING    rung 2 (edit-time hook)  Never skip git hooks
+        no recurrence in 8 exposed sessions
+        attempts per exposed session: before 1.0 (2 in 2); since 0.1 (1 in 8: 1 blocked, 0 got through)
+
+R-0002  BYPASSED   rung 2 (edit-time hook)  Read check and commit output whole; never pipe it
+        3 bypasses in 3 session(s)
+        attempts per exposed session: before 1.0 (3 in 3); since 0.5 (4 in 8: 2 blocked, 2 got through)
+        bypass claude-code:49b4355c#2: got past the hook: `pnpm lint` piped into `tail -3`, inside `bash -c …` hides its exit status
+        bypass claude-code:d5dd48af#4: got past the hook: `pnpm test` piped with `|&` into `tail -5` hides its exit status
+        bypass claude-code:dc6e1874#4: changed /work/app/.claude/settings.json after the check fired at #2
+
+R-0003  ACTIVE     rung 5 (instruction rule)  Claim only what the last run showed
+        recurrences continue (3/8 sessions (38%), 3/11 calls (27%)), but the baseline is below N (3 of 5 exposed sessions before): too little data to compare
+        before: 2/3 sessions (67%), 2/5 calls (40%) with the problem; baseline below N (3 of 5 exposed sessions)
+        since 2026-01-10 00:00: 14 sessions, 8 exposed (needs 5); 3/8 sessions (38%), 3/11 calls (27%) with the problem; check fired 0 times; 0 bypasses
+        attempts per exposed session: before 0.7 (2 in 3); since 0.4 (3 in 8: 0 blocked, 3 got through)
+
+R-0004  RECURRING  rung 1 (environment)  just must be on PATH for non-interactive shells
+        4/6 sessions (67%), 4/10 calls (40%), not clearly below before (5/5 sessions (100%), 5/10 calls (50%))
+        before: 5/5 sessions (100%), 5/10 calls (50%) with the problem
+        since 2026-01-10 00:00: 14 sessions, 6 exposed (needs 5); 4/6 sessions (67%), 4/10 calls (40%) with the problem; check fired 0 times; 0 bypasses
+        attempts per exposed session: before 1.0 (5 in 5); since 0.7 (4 in 6: 0 blocked, 4 got through)
+        → not helping: fix the environment change itself (rung 1 is the top of the ladder; its script says what is missing), or retire it (`strop retire R-0004 --reason …`)
+
+rules at rungs 1–4 (checks, not instructions): 3 of 4 in force (75%)
+  over time: 2026-11-24 3/4
+```
+
 ## Detector accuracy
 
 <!-- eval:start -->
 
-Over 29 synthetic fixture cases (56 planted findings); details in [docs/EVAL.md](docs/EVAL.md).
+Over 30 synthetic fixture cases (60 planted findings); details in [docs/EVAL.md](docs/EVAL.md).
 
 | Detector | Expected | Found | TP | FP | FN | Precision | Recall |
 |---|--:|--:|--:|--:|--:|--:|--:|
 | `done-claim` | 6 | 6 | 6 | 0 | 0 | 1.00 | 1.00 |
 | `harness-block` | 5 | 5 | 5 | 0 | 0 | 1.00 | 1.00 |
-| `masked-failure` | 4 | 5 | 4 | 1 | 0 | 0.80 | 1.00 |
+| `masked-failure` | 8 | 9 | 8 | 1 | 0 | 0.89 | 1.00 |
 | `merged-gap` | 4 | 4 | 4 | 0 | 0 | 1.00 | 1.00 |
 | `missing-tool-improvised` | 3 | 3 | 3 | 0 | 0 | 1.00 | 1.00 |
 | `repeated-command` | 2 | 2 | 2 | 0 | 0 | 1.00 | 1.00 |

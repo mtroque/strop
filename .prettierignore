@@ -1,6 +1,7 @@
 dist/
 coverage/
 fixtures/out/
+fixtures/out-measure/
 pnpm-lock.yaml
 # Markdown docs are written by hand; Prettier would re-pad their tables.
 *.md

@@ -33,7 +33,8 @@
     "test:hooks": "node --test .claude/hooks/*.test.mjs",
     "demo:m4": "bash scripts/demo-m4.sh",
     "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm test:hooks && pnpm build && pnpm eval",
-    "prepare": "husky"
+    "prepare": "husky",
+    "demo:m5": "bash scripts/demo-m5.sh"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.4",

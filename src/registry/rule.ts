@@ -32,17 +32,56 @@ export const RuleEvidence = z.strictObject({
   sha256: z.string().optional(),
 });
 
-export const State = z.enum(['active', 'holding', 'recurring', 'bypassed', 'dormant', 'retired']);
+/**
+ * A rule's state (PLAN.md §2, Measurement). `unwired` is a lint rule whose files are in place but
+ * that ESLint does not enable yet: it is not active, and not measured, until it is.
+ */
+export const State = z.enum([
+  'unwired',
+  'active',
+  'holding',
+  'recurring',
+  'bypassed',
+  'dormant',
+  'retired',
+]);
+export type State = z.infer<typeof State>;
 
-export const Baseline = z.strictObject({
-  /** When it was measured, and over what. */
-  measured: z.string(),
+/**
+ * Exposure and recurrence over a set of sessions, counted per exposed session (PLAN.md §2,
+ * Measurement): how many exposed sessions had the problem at all, and within them how many of the
+ * exposed calls (checks run, commits made, …) it hit. Hand-labeled false positives are removed;
+ * `raw` keeps the counts from before.
+ */
+export const Measured = z.strictObject({
   sessions: z.number().int(),
   exposed_sessions: z.number().int(),
   sessions_with_recurrence: z.number().int(),
-  recurrences: z.number().int(),
-  /** Recurrences per exposed session. */
+  /** Calls that matched the exposure, in exposed sessions. */
+  exposed_calls: z.number().int(),
+  /** Of those, the calls where the problem happened. */
+  recurring_calls: z.number().int(),
+  /** Share of exposed sessions with any recurrence. */
   rate: z.number(),
+  /** recurring_calls / exposed_calls. */
+  call_rate: z.number(),
+  /**
+   * Times the agent tried the problem in exposed sessions: calls the check blocked plus those
+   * that got through. A holding rule hides the problem; this shows whether the agent stopped
+   * trying. Absent from baselines recorded before it existed.
+   */
+  attempts: z.number().int().optional(),
+  /** attempts per exposed session. */
+  attempt_rate: z.number().optional(),
+  raw: z
+    .strictObject({ recurrences: z.number().int(), false_positives: z.number().int() })
+    .optional(),
+});
+export type Measured = z.infer<typeof Measured>;
+
+export const Baseline = Measured.extend({
+  /** When it was measured. */
+  measured: z.string(),
   note: z.string().optional(),
 });
 export type Baseline = z.infer<typeof Baseline>;
@@ -64,6 +103,8 @@ export const Rule = z.strictObject({
     kind: z.string(),
     path: z.string(),
     files: z.array(z.string()).optional(),
+    /** For a lint rule: the ESLint rule id that must be enabled (`strop/require-suppression-reason`). */
+    eslint_rule: z.string().optional(),
   }),
   exposure: z.strictObject({ any: z.array(ExposureEntry).min(1) }),
   recurrence: z.strictObject({
@@ -75,12 +116,32 @@ export const Rule = z.strictObject({
     max_recurrences: z.number().int().min(0),
   }),
   baseline: Baseline.optional(),
+  /**
+   * When the rule's current check took effect (ISO time; set by `strop apply`). Sessions that
+   * start after it are the ones measured against the baseline.
+   */
+  landed: z.string().optional(),
+  /** The last `strop report`: sessions since `landed`, and the bypasses found in them. */
+  since_landed: Measured.extend({
+    measured: z.string(),
+    bypasses: z.number().int(),
+    fired: z.number().int(),
+  }).optional(),
+  retired: z.strictObject({ date: z.string(), by: z.string(), reason: z.string() }).optional(),
   instruction: z.strictObject({ file: z.string(), marker: z.string() }).optional(),
   promotion_attempts: z
     .array(z.strictObject({ date: z.string(), to_rung: Rung, outcome: z.string() }))
     .optional(),
   state: State,
-  history: z.array(z.strictObject({ date: z.string(), state: State, note: z.string().optional() })),
+  history: z.array(
+    z.strictObject({
+      date: z.string(),
+      state: State,
+      /** The rung from this entry on, when it changed or was set. */
+      rung: Rung.optional(),
+      note: z.string().optional(),
+    }),
+  ),
 });
 export type Rule = z.infer<typeof Rule>;
 
