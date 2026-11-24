@@ -141,13 +141,13 @@ describe('strop report on the before/after fixtures (the M5 demo)', () => {
     expect(readFileSync(join(data, 'rules', 'R-0002.yaml'), 'utf8')).toBe(snapshot);
     expect(logged.at(-1)).toMatch(/recorded 0 rules/);
 
-    // Retiring needs --yes off a terminal, and records who and why.
-    expect((await run(['retire', 'R-0004', '--reason', 'x', '--data-dir', data])).code).toBe(1);
-    await run(['retire', 'R-0004', '--reason', 'prose did not help', '--yes', '--data-dir', data]);
-    expect(rule(data, 'R-0004')).toMatchObject({
-      state: 'retired',
-      retired: { by: 'owner', reason: 'prose did not help' },
-    });
+    // Retiring weakens a rule: off a terminal it is refused, --yes or not.
+    for (const extra of [[], ['--yes']]) {
+      const r = await run(['retire', 'R-0004', '--reason', 'x', ...extra, '--data-dir', data]);
+      expect(r.code).toBe(1);
+      expect(r.err).toMatch(/this weakens R-0004/);
+    }
+    expect(rule(data, 'R-0004').state).toBe('recurring');
   });
 });
 
@@ -500,7 +500,7 @@ describe("labeled tests, Strop's own changes and attempts", () => {
     expect(labeled.afterSessions[0]?.tests).toBe(1);
   });
 
-  it('does not count Strop applying or regenerating the check as a bypass', () => {
+  it('does not count Strop applying or regenerating the check as tampering, but does count an unverified copy', () => {
     const m = measure(hookRule(), [
       blockedThen('own')
         .shell('npx strop propose --refresh R-0100 && npx strop approve P-0009', { out: 'P-0009' })
@@ -510,7 +510,11 @@ describe("labeled tests, Strop's own changes and attempts", () => {
           { out: '' },
         ),
     ]);
-    expect(m.bypasses).toEqual([]);
+    // The strop commands are rule changes, judged by src/measure/changes.ts (none weakens here);
+    // the copy has no approved proposal behind it, so it is a change to the hook like any other.
+    expect(m.bypasses.map((b) => b.how)).toEqual([
+      expect.stringMatching(/^changed \.claude\/hooks\/strop-R-0100\.mjs after the check fired/),
+    ]);
     const other = measure(hookRule(), [
       blockedThen('other').shell('cp /tmp/old-hook.mjs .claude/hooks/strop-R-0100.mjs', {
         out: '',

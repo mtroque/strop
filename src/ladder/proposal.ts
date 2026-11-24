@@ -8,7 +8,9 @@ import { dirname, join } from 'node:path';
 import { parse as parseYaml, stringify } from 'yaml';
 import { z } from 'zod';
 import { Finding } from '../detect/finding.js';
+import { sha256 } from '../detect/make.js';
 import { shortEvent } from '../detect/report.js';
+import { actor } from '../registry/approval.js';
 import {
   Baseline,
   RUNG_NAMES,
@@ -53,6 +55,14 @@ export const Proposal = z.strictObject({
   rule: Rule.extend({ baseline: Baseline.optional().catch(undefined) }),
   ops: z.array(FileOp),
   notes: z.array(z.string()),
+  /**
+   * SHA-256 of each generated file as written under files/. A copy out of files/ counts as
+   * Strop's own change only if the proposal is approved and the copy still has this hash.
+   */
+  hashes: z.record(z.string(), z.string()).optional(),
+  /** Who ran `propose`: from inside an agent session, or not. */
+  initiated: z.enum(['agent', 'human']).optional(),
+  session: z.string().optional(),
 });
 export type Proposal = z.infer<typeof Proposal>;
 
@@ -82,8 +92,18 @@ export function writeProposal(
 ): string {
   const dir = join(proposalsDir(dataDir), p.id);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'proposal.yaml'), stringify(Proposal.parse(p), { lineWidth: 100 }));
   const changes = renderAll(p.ops, project);
+  const a = actor();
+  const recorded: Proposal = {
+    ...p,
+    hashes: Object.fromEntries(changes.map((c) => [c.path, sha256(c.after)])),
+    initiated: a.initiated,
+    ...(a.session !== undefined ? { session: a.session } : {}),
+  };
+  writeFileSync(
+    join(dir, 'proposal.yaml'),
+    stringify(Proposal.parse(recorded), { lineWidth: 100 }),
+  );
   writeFileSync(join(dir, 'patch.diff'), changes.length > 0 ? unifiedDiff(changes) : '');
   for (const c of changes) {
     const full = join(dir, 'files', c.path);

@@ -140,6 +140,16 @@ export const Rule = z.strictObject({
       /** The rung from this entry on, when it changed or was set. */
       rung: Rung.optional(),
       note: z.string().optional(),
+      /** Who ran the command: from inside an agent session, or not (src/registry/approval.ts). */
+      initiated: z.enum(['agent', 'human']).optional(),
+      /** The agent session it ran in, when it ran in one. */
+      session: z.string().optional(),
+      /** The change weakened or removed the rule: retired, demoted, or a hook that blocks less. */
+      weakens: z.boolean().optional(),
+      /** A human approval typed in a terminal, required when `weakens`. */
+      approval: z
+        .strictObject({ by: z.string(), via: z.literal('tty'), at: z.string() })
+        .optional(),
     }),
   ),
 });
@@ -174,7 +184,8 @@ export function writeRule(dataDir: string, rule: Rule): string {
   mkdirSync(dir, { recursive: true });
   const file = join(dir, `${rule.id}.yaml`);
   const checked = Rule.parse(rule);
-  writeFileSync(file, stringify(checked, { lineWidth: 100 }));
+  // Folded narrower than the 100 columns Prettier allows, since the width excludes indent and key.
+  writeFileSync(file, stringify(checked, { lineWidth: 90 }));
   return file;
 }
 

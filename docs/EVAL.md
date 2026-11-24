@@ -24,15 +24,19 @@ The fixtures are written alongside the detectors, so these numbers guard against
 
 ## Dogfood (hand-labeled)
 
-Every finding from running Strop on the Claude Code session that built it, labeled by hand after reading each one's command and output (`fixtures/eval/dogfood.yaml`, pointers only). Snapshot 2026-11-24: 73 findings, 4 false positives. Only precision is measured; recall on real sessions would need every event labeled.
+Every finding from running Strop on the Claude Code sessions that built it, labeled by hand after reading each one's command and output (`fixtures/eval/dogfood.yaml`, pointers only). Snapshot 2026-11-24: 85 findings, 5 false positives. Only precision is measured; recall on real sessions would need every event labeled.
 
 | Detector | Labeled | TP | FP | Precision |
 |---|--:|--:|--:|--:|
-| `harness-block` | 1 | 1 | 0 | 1.00 |
-| `masked-failure` | 71 | 67 | 4 | 0.94 |
-| `tool-error` | 1 | 1 | 0 | 1.00 |
+| `harness-block` | 2 | 2 | 0 | 1.00 |
+| `masked-failure` | 80 | 75 | 5 | 0.94 |
+| `tool-error` | 3 | 3 | 0 | 1.00 |
 
-Detectors that found nothing in the session are not listed. Fixed before this snapshot:
+Detectors that found nothing in the session are not listed.
+
+**These numbers are biased.** The agent in these sessions is building the detectors and rules it is measured on, and knows what they flag. Launch numbers for precision and for rule measurement come from other repos (Tablekeeper first).
+
+Fixed before this snapshot:
 
 - `harness-block`: harness phrases quoted in successful output (a grep of the harness binary), 2 findings. Fixed in M2: blocks match only error results that start with the message.
 - `suppression-added` and `undisclosed`: `@ts-ignore` inside multi-line template literals (fixture text, a diff sample in a test), 3 findings. Fixed in M3 with a JS/TS lexer.

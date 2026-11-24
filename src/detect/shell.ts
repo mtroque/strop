@@ -22,6 +22,9 @@ type Token = { op: string } | { word: string };
 const OPERATORS = ['&&', '||', ';;', ';', '|&', '|', '&', '(', ')', '\n'];
 
 /** Splits a command line into words and control operators. */
+/** env options whose argument is the next word. */
+const ENV_ARG_FLAGS = new Set(['-u', '--unset', '-C', '--chdir']);
+
 export function tokenize(input: string): Token[] {
   const tokens: Token[] = [];
   const heredocs: string[] = [];
@@ -158,7 +161,8 @@ function toSimple(words: string[]): SimpleCommand {
     const w = words[i];
     if (w === 'env') {
       i += 1;
-      while ((words[i] ?? '').startsWith('-')) i += 1;
+      // Options; -u NAME and -C DIR take the next word as their argument.
+      while ((words[i] ?? '').startsWith('-')) i += ENV_ARG_FLAGS.has(words[i] ?? '') ? 2 : 1;
       continue;
     }
     if (w !== undefined && WRAPPERS.has(w)) {

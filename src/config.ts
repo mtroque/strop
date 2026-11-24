@@ -83,6 +83,8 @@ export const Config = z.strictObject({
       labels: z.array(z.string().min(1)).default([]),
       /** Days without exposure after which a rule is dormant. */
       dormantDays: z.number().int().positive().default(60),
+      /** Caveats printed at the top of every `strop report` (how far its numbers can be trusted). */
+      notes: z.array(z.string().min(1)).default([]),
     })
     .prefault({}),
 });

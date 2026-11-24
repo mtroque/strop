@@ -23,7 +23,7 @@ describe('config', () => {
         repeatedCommand: { min: 3 },
         checks: [],
       },
-      measure: { labels: [], dormantDays: 60 },
+      measure: { labels: [], dormantDays: 60, notes: [] },
     });
   });
 

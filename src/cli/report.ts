@@ -4,7 +4,6 @@
  * approval.
  */
 import { join, resolve } from 'node:path';
-import { createInterface } from 'node:readline/promises';
 import type { Command } from 'commander';
 import { InvalidArgumentError } from 'commander';
 import { loadConfig } from '../config.js';
@@ -20,6 +19,7 @@ import {
   writeRule,
   type Rule,
 } from '../registry/rule.js';
+import { humanApproval, stamp, terminalIo } from '../registry/approval.js';
 import { loadSessions } from './findings.js';
 
 interface Common {
@@ -40,7 +40,7 @@ function isoTime(v: string): Date {
 }
 
 /** The project's check patterns and measurement settings. */
-export function measureContext(project: string) {
+export function measureContext(project: string, dataDir?: string) {
   const config = loadConfig(project);
   return {
     checks: config.detect.checks.map((c) => ({
@@ -50,7 +50,9 @@ export function measureContext(project: string) {
     labels: readLabels(project, config.measure.labels),
     labelFiles: config.measure.labels.length,
     dormantDays: config.measure.dormantDays,
+    notes: config.measure.notes,
     project,
+    dataDir,
   };
 }
 
@@ -108,7 +110,7 @@ export function registerReport(program: Command): void {
       if (latest === undefined) cmd.error('error: no findings; run `strop findings` first');
       const ctx = (() => {
         try {
-          return measureContext(project);
+          return measureContext(project, dataDir);
         } catch (e) {
           return cmd.error(`error: ${e instanceof Error ? e.message : String(e)}`);
         }
@@ -125,6 +127,7 @@ export function registerReport(program: Command): void {
             asOf: now.toISOString().slice(0, 16).replace('T', ' '),
             minExposed,
             falsePositiveFiles: ctx.labelFiles,
+            notes: ctx.notes,
           },
           measures,
         ),
@@ -146,43 +149,67 @@ export function registerReport(program: Command): void {
 
   program
     .command('retire')
-    .description('retire a rule that is not helping (needs approval; its files stay in place)')
+    .description(
+      'retire a rule that is not helping (a human types the rule id in a terminal; its files stay)',
+    )
     .argument('<rule>', 'rule id')
     .requiredOption('--reason <text>', 'why it is retired')
     .option('--by <name>', 'who approved it', 'owner')
-    .option('--yes', 'retire without asking')
+    .option(
+      '--yes',
+      'not enough on its own: retiring weakens the rule, so it needs a typed approval',
+    )
     .option('--project <dir>', 'the project', '.')
     .option('--data-dir <dir>', 'where Strop keeps its data (default: <project>/.strop)')
-    .action(
-      async (
-        id: string,
-        flags: Common & { reason: string; by: string; yes?: boolean },
-        cmd: Command,
-      ) => {
-        const { dataDir } = paths(flags);
-        const rule = readRule(dataDir, id);
-        if (rule === undefined) cmd.error(`error: no rule ${id} in ${dataDir}`);
-        if (rule.state === 'retired') cmd.error(`error: ${id} is already retired`);
-        if (flags.yes !== true) {
-          if (!process.stdin.isTTY) cmd.error('error: not a terminal; rerun with --yes to retire');
-          const rl = createInterface({ input: process.stdin, output: process.stdout });
-          const answer = await rl.question(`Retire ${id} (${rule.title}, ${rule.state})? [y/N] `);
-          rl.close();
-          if (!/^y(es)?$/i.test(answer.trim())) {
-            console.log('not retired');
-            return;
-          }
-        }
-        const date = today();
-        writeRule(dataDir, {
-          ...rule,
-          state: 'retired',
-          retired: { date, by: flags.by, reason: flags.reason },
-          history: [...rule.history, { date, state: 'retired', note: flags.reason }],
-        });
-        console.log(
-          `${id} retired. Its files are still in the project (${[rule.artifact.path, ...(rule.artifact.files ?? [])].filter((v, i, a) => a.indexOf(v) === i).join(', ')}); remove them by hand if they should go.`,
-        );
-      },
-    );
+    .action(async (id: string, flags: Common & { reason: string; by: string }, cmd: Command) => {
+      const { dataDir } = paths(flags);
+      const rule = readRule(dataDir, id);
+      if (rule === undefined) cmd.error(`error: no rule ${id} in ${dataDir}`);
+      if (rule.state === 'retired') cmd.error(`error: ${id} is already retired`);
+      const approval = await humanApproval(id, 'retire it', flags.by, terminalIo());
+      if ('refused' in approval) cmd.error(`error: ${approval.refused}`);
+      const date = today();
+      writeRule(dataDir, {
+        ...rule,
+        state: 'retired',
+        retired: { date, by: flags.by, reason: flags.reason },
+        history: [
+          ...rule.history,
+          stamp({ date, state: 'retired', note: flags.reason }, 'retired', approval),
+        ],
+      });
+      console.log(
+        `${id} retired. Its files are still in the project (${[rule.artifact.path, ...(rule.artifact.files ?? [])].filter((v, i, a) => a.indexOf(v) === i).join(', ')}); remove them by hand if they should go.`,
+      );
+    });
+
+  program
+    .command('reinstate')
+    .description('undo a retirement: the rule is active again and measured as before')
+    .argument('<rule>', 'rule id')
+    .requiredOption('--reason <text>', 'why it is back')
+    .option('--project <dir>', 'the project', '.')
+    .option('--data-dir <dir>', 'where Strop keeps its data (default: <project>/.strop)')
+    .action((id: string, flags: Common & { reason: string }, cmd: Command) => {
+      const { dataDir } = paths(flags);
+      const rule = readRule(dataDir, id);
+      if (rule === undefined) cmd.error(`error: no rule ${id} in ${dataDir}`);
+      if (rule.state !== 'retired' && rule.retired === undefined)
+        cmd.error(`error: ${id} is not retired`);
+      const next: Rule = {
+        ...rule,
+        state: 'active',
+        history: [
+          ...rule.history,
+          stamp(
+            { date: today(), state: 'active', note: `reinstated: ${flags.reason}` },
+            undefined,
+            undefined,
+          ),
+        ],
+      };
+      delete next.retired;
+      writeRule(dataDir, next);
+      console.log(`${id} reinstated: active, measured from when it landed`);
+    });
 }
