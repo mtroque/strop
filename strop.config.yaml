@@ -6,3 +6,9 @@
 # test/ stays checked.
 exclude:
   - fixtures/**
+
+# Hand-labeled findings from Strop's own sessions (M3 review): those labeled false positives are
+# not counted as recurrences by `strop baseline` and `strop report`.
+measure:
+  labels:
+    - fixtures/eval/dogfood.yaml
