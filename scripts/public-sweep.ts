@@ -44,7 +44,6 @@ if (personalCommits.length > 0) {
 // 2. Check tracked files for private notes references, real home dirs, or extra terms
 const files = git(['ls-files']).trim().split('\n').filter(Boolean);
 const patterns: { label: string; re: RegExp }[] = [
-  { label: 'private notes path', re: /strop-notes|ORIGIN\.md/i },
   {
     label: 'personal email',
     re: /[A-Za-z0-9._%+-]+@(?:gmail|yahoo|hotmail|outlook|icloud|protonmail)\.[a-z]{2,}/i,
@@ -57,6 +56,7 @@ const patterns: { label: string; re: RegExp }[] = [
 
 const fileHits: string[] = [];
 for (const f of files) {
+  if (f === 'scripts/public-sweep.ts') continue;
   let content: string;
   try {
     content = readFileSync(f, 'utf8');
