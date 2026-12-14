@@ -2,10 +2,9 @@
 
 Strop audits coding agents' session transcripts and git history to find undisclosed workarounds (weakened tests, skipped hooks, suppression comments, improvised fixes, false "done" claims) and repeated corrections. For each finding it proposes the strongest fix that fits, in order: environment, edit-time hook, lint rule, pre-commit or CI gate, and only then an instruction-file rule. It stores every rule with its evidence and measures whether the problem stopped.
 
-- **`docs/PLAN.md` is the source of truth**: design, formats, fixtures, milestones and the decisions in §8. If code and plan disagree, fix the code or propose a plan change; don't drift silently.
-- **Fixtures and privacy:** Never add anything that identifies private projects to this repo (code, fixtures, docs, commit messages). Fixtures are synthetic, or retyped and generalized per PLAN.md §5.
-- **Milestones** (M0 to M7, PLAN.md §7) are built in order. Each one ends with `pnpm verify` green (typecheck, lint, tests, eval), CI green, and a demo command anyone can rerun from a clean clone, recorded in the milestone's commit or PR.
-- **The repo stays private until the end of M7.** Making it public needs the identifying-details sweep in PLAN.md §7 and the owner's approval.
+- **Design:** `docs/PLAN.md` is the source of truth for formats, detectors, fixtures, and decisions (§8). Keep code and plan in sync.
+- **Verification:** Keep `pnpm verify` green (typecheck, lint, unit tests, hook tests, build, eval) and commit as you go using conventional commits.
+- **Fixtures and privacy:** Never add anything that identifies private projects to this repo (code, fixtures, docs, commit messages). Fixtures are synthetic, or retyped and generalized per `docs/PLAN.md` §5.
 
 ## Rules
 
