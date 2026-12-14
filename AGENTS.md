@@ -1,4 +1,4 @@
-# CLAUDE.md
+# AGENTS.md
 
 Strop audits coding agents' session transcripts and git history to find undisclosed workarounds (weakened tests, skipped hooks, suppression comments, improvised fixes, false "done" claims) and repeated corrections. For each finding it proposes the strongest fix that fits, in order: environment, edit-time hook, lint rule, pre-commit or CI gate, and only then an instruction-file rule. It stores every rule with its evidence and measures whether the problem stopped.
 
