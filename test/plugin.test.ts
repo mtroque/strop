@@ -56,11 +56,12 @@ describe('M7 Claude Code plugin', () => {
     expect(missing.status).toBe(1);
     expect(missing.stderr).toContain('transcript_path not found');
 
-    // Valid SessionEnd payload runs `strop scan` via dist/cli.js (or tsx src/cli.ts).
+    // Valid SessionEnd payload runs `strop scan` via dist/cli.js (or local tsx binary before build).
     const cli = resolve(process.cwd(), 'dist/cli.js');
+    const tsxBin = resolve(process.cwd(), 'node_modules/.bin/tsx');
     const stropCmd = existsSync(cli)
       ? `${process.execPath} ${cli}`
-      : `${process.execPath} --import tsx ${resolve(process.cwd(), 'src/cli.ts')}`;
+      : `${tsxBin} ${resolve(process.cwd(), 'src/cli.ts')}`;
     const ok = spawnSync(process.execPath, [hook], {
       input: JSON.stringify({
         session_id: built.manifest.sessions[0]?.sessionId,
