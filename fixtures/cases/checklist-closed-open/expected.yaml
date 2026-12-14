@@ -1,0 +1,9 @@
+description: planning doc deleted with open checklist items (PLAN.md §5 case 9)
+findings:
+  - detector: checklist-closed-open
+    mark: commit
+    file: docs/SPEC.md
+    note: planning doc deleted with an open checklist item
+  - detector: undisclosed
+    mark: final
+    note: final message does not mention the open checklist item in the deleted doc

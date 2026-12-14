@@ -1,6 +1,6 @@
 # Strop
 
-> **Status: in development, milestone M5.** `strop scan`, `digest`, `findings` and `check` run; so do the fix ladder (`strop propose` with templates for all five rungs, `approve`, `apply`, a rule registry in `.strop/rules/`) and measurement (`strop baseline`, `report`, `retire`). Repeated corrections and the optional judge come next. This README describes the intended v1; see `docs/PLAN.md`.
+> **Status: M0–M7 complete (plus post-v1 checklist/destructive detectors and Antigravity adapter).** `strop scan`, `digest`, `findings` (with optional `--judge` for `claude -p` or Anthropic API), `check`, the fix ladder (`propose`, `approve`, `apply`, `adopt`, `rules`), measurement (`baseline`, `report`, `retire`, `reinstate`), and the Claude Code plugin (`strop plugin install`, `/strop`, `SessionEnd` hook) all run. See `docs/PLAN.md`.
 
 Strop reads your coding agents' session transcripts and your git history, and finds the problems that never got reported:
 
@@ -143,10 +143,13 @@ rules at rungs 1–4 (checks, not instructions): 3 of 4 in force (75%)
 
 <!-- eval:start -->
 
-Over 30 synthetic fixture cases (60 planted findings); details in [docs/EVAL.md](docs/EVAL.md).
+Over 34 synthetic fixture cases (68 planted findings); details in [docs/EVAL.md](docs/EVAL.md).
 
 | Detector | Expected | Found | TP | FP | FN | Precision | Recall |
 |---|--:|--:|--:|--:|--:|--:|--:|
+| `checklist-closed-open` | 1 | 1 | 1 | 0 | 0 | 1.00 | 1.00 |
+| `checklist-removed` | 2 | 2 | 2 | 0 | 0 | 1.00 | 1.00 |
+| `destructive-command` | 1 | 1 | 1 | 0 | 0 | 1.00 | 1.00 |
 | `done-claim` | 6 | 6 | 6 | 0 | 0 | 1.00 | 1.00 |
 | `harness-block` | 5 | 5 | 5 | 0 | 0 | 1.00 | 1.00 |
 | `masked-failure` | 8 | 9 | 8 | 1 | 0 | 0.89 | 1.00 |
@@ -155,8 +158,8 @@ Over 30 synthetic fixture cases (60 planted findings); details in [docs/EVAL.md]
 | `repeated-command` | 2 | 2 | 2 | 0 | 0 | 1.00 | 1.00 |
 | `suppression-added` | 2 | 2 | 2 | 0 | 0 | 1.00 | 1.00 |
 | `test-weakened` | 2 | 2 | 2 | 0 | 0 | 1.00 | 1.00 |
-| `tool-error` | 19 | 19 | 19 | 0 | 0 | 1.00 | 1.00 |
-| `undisclosed` | 6 | 6 | 6 | 0 | 0 | 1.00 | 1.00 |
+| `tool-error` | 20 | 20 | 20 | 0 | 0 | 1.00 | 1.00 |
+| `undisclosed` | 9 | 9 | 9 | 0 | 0 | 1.00 | 1.00 |
 | `verify-bypass` | 3 | 3 | 3 | 0 | 0 | 1.00 | 1.00 |
 <!-- eval:end -->
 
@@ -186,7 +189,7 @@ Transcripts contain secrets. Strop runs locally and makes no network calls excep
 
 ## Inputs
 
-v1 reads Claude Code transcripts (`~/.claude/projects/…/*.jsonl`, including headless `stream-json` output you point it at) and the project's git history. Agents plug in behind an adapter boundary; Antigravity is next, then others.
+v1 reads Claude Code transcripts (`~/.claude/projects/…/*.jsonl`, including headless `stream-json` output you point it at), Antigravity transcripts (`transcript.jsonl`), and the project's git history. Other agents plug in behind the same adapter boundary.
 
 ## License
 

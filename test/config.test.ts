@@ -22,6 +22,7 @@ describe('config', () => {
         missingTool: { window: 10 },
         repeatedCommand: { min: 3 },
         checks: [],
+        checklists: [],
       },
       measure: { labels: [], dormantDays: 60, notes: [] },
     });

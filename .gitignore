@@ -13,3 +13,4 @@ fixtures/out/
 .strop-test-tmp/
 .claude/settings.local.json
 fixtures/out-measure/
+.strop/judge-cache.json

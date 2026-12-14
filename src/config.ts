@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
+import { isDefaultPlanningDoc } from './detect/checklist.js';
 import type { DetectConfig } from './detect/types.js';
 import type { RedactPattern } from './redact/index.js';
 
@@ -71,6 +72,8 @@ export const Config = z.strictObject({
           }),
         )
         .default([]),
+      /** Planning-doc globs for checklist detectors (defaults to docs markdown and PLAN/TODO/SPEC files). */
+      checklists: z.array(z.string().min(1)).default([]),
     })
     .prefault({}),
   /** Measuring rules (PLAN.md §2, Measurement): `strop baseline` and `strop report`. */
@@ -125,6 +128,10 @@ export function detectConfig(config: Config): DetectConfig {
     checks: config.detect.checks.map((c) => ({ kind: c.kind, regex: compile(c) })),
     fixWindow: config.git.fixWindow,
     exclude: globMatcher(config.exclude),
+    isPlanningDoc:
+      config.detect.checklists.length > 0
+        ? globMatcher(config.detect.checklists)
+        : isDefaultPlanningDoc,
   };
 }
 

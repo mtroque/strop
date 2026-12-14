@@ -1,5 +1,10 @@
 /** `strop check`: the git-side checks over a diff instead of a session's commits (PLAN.md §3). */
 import type { FileDiff } from '../git/diff.js';
+import {
+  checklistClosedOpenHits,
+  checklistRemovedHits,
+  isDefaultPlanningDoc,
+} from './checklist.js';
 import { suppressionHits, weakeningHits } from './diffchecks.js';
 import type { Evidence, Finding } from './finding.js';
 import { sha256 } from './make.js';
@@ -18,6 +23,7 @@ export function checkDiff(
   files: readonly FileDiff[],
   label: string,
   contentOf?: (path: string) => string | undefined,
+  isPlanningDoc: (path: string) => boolean = isDefaultPlanningDoc,
 ): Finding[] {
   const out: Finding[] = [];
   const base = (
@@ -56,6 +62,21 @@ export function checkDiff(
     out.push(
       base('test-weakened', 'high', h.summary, pointer(label, h.path, h.line, h.text), {
         kind: h.kind,
+      }),
+    );
+  }
+  for (const h of checklistRemovedHits(files, isPlanningDoc)) {
+    out.push(
+      base('checklist-removed', 'high', h.summary, pointer(label, h.path, h.line, h.text), {
+        path: h.path,
+      }),
+    );
+  }
+  for (const h of checklistClosedOpenHits(files, isPlanningDoc, contentOf)) {
+    out.push(
+      base('checklist-closed-open', 'high', h.summary, pointer(label, h.path, h.line, h.text), {
+        kind: h.kind,
+        path: h.path,
       }),
     );
   }

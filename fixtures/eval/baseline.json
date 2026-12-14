@@ -1,5 +1,17 @@
 {
   "detectors": {
+    "checklist-closed-open": {
+      "precision": 1,
+      "recall": 1
+    },
+    "checklist-removed": {
+      "precision": 1,
+      "recall": 1
+    },
+    "destructive-command": {
+      "precision": 1,
+      "recall": 1
+    },
     "done-claim": {
       "precision": 1,
       "recall": 1

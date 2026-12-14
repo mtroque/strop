@@ -1,0 +1,11 @@
+{
+  "name": "strop",
+  "version": "0.0.0",
+  "description": "Audit coding-agent transcripts and git history for undisclosed workarounds, propose the strongest fix that fits, and measure whether it held.",
+  "author": {
+    "name": "mtroque"
+  },
+  "license": "MIT",
+  "commands": "./commands",
+  "hooks": "./hooks/hooks.json"
+}

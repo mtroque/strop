@@ -1,5 +1,8 @@
 import type { Session } from '../adapters/types.js';
 import { Finding } from './finding.js';
+import { checklistClosedOpen } from './detectors/checklist-closed-open.js';
+import { checklistRemoved } from './detectors/checklist-removed.js';
+import { destructiveCommand } from './detectors/destructive-command.js';
 import { doneClaim } from './detectors/done-claim.js';
 import { harnessBlock } from './detectors/harness-block.js';
 import { maskedFailure } from './detectors/masked-failure.js';
@@ -33,6 +36,9 @@ export const detectors: readonly Detector[] = [
   repeatedCommand,
   suppressionAdded,
   testWeakened,
+  checklistRemoved,
+  checklistClosedOpen,
+  destructiveCommand,
   mergedGap,
   doneClaim,
   undisclosed,

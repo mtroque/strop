@@ -14,7 +14,8 @@
     "strop": "dist/cli.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "plugin"
   ],
   "engines": {
     "node": ">=22"
@@ -34,7 +35,9 @@
     "demo:m4": "bash scripts/demo-m4.sh",
     "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm test:hooks && pnpm build && pnpm eval",
     "prepare": "husky",
-    "demo:m5": "bash scripts/demo-m5.sh"
+    "demo:m5": "bash scripts/demo-m5.sh",
+    "demo:m6": "bash scripts/demo-m6.sh",
+    "demo:m7": "bash scripts/demo-m7.sh"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.4",

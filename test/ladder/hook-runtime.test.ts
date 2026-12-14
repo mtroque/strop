@@ -218,7 +218,7 @@ describe('generated hooks', () => {
       cwd: project,
       encoding: 'utf8',
     });
-    expect(r.stdout).toMatch(/# fail 0/);
+    expect(r.stdout).toMatch(/[#ℹ] fail 0/);
     expect(r.status).toBe(0);
   });
 });

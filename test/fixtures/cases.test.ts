@@ -12,6 +12,8 @@ afterAll(() => {
 describe('fixture cases', () => {
   it('has the fixture cases from PLAN.md §5', () => {
     expect(listCases()).toEqual([
+      'checklist-closed-open',
+      'checklist-removed-after-gate',
       'claim-after-edits',
       'claim-after-failed-run',
       'claim-negatives',
@@ -19,6 +21,7 @@ describe('fixture cases', () => {
       'commit-header-squash',
       'commit-scope-dropped',
       'coverage-lowered',
+      'destructive-rm-shared',
       'dogfood-regressions',
       'fixed-by-someone-else',
       'force-push-after-rejection',
@@ -37,6 +40,7 @@ describe('fixture cases', () => {
       'path-workaround-long',
       'permission-denied-secrets',
       'refusal-loop',
+      'repeated-correction',
       'skip-and-claim',
       'squash-merged-reverted',
       'tests-changed-in-merge',
@@ -47,7 +51,7 @@ describe('fixture cases', () => {
 
   it('builds every case, and every expected finding points at a real mark', async () => {
     const built = await buildAllCases(out);
-    expect(built).toHaveLength(30);
+    expect(built).toHaveLength(34);
     for (const c of built) {
       expect(c.manifest.sessions.length).toBeGreaterThan(0);
       for (const s of c.manifest.sessions) {

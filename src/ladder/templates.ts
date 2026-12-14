@@ -52,6 +52,10 @@ export const CLUSTER_FACTS: Record<string, string[]> = {
   'harness-block': ['kind'],
   'tool-error': ['category'],
   'merged-gap': ['kind'],
+  'checklist-removed': ['path'],
+  'checklist-closed-open': ['kind'],
+  'destructive-command': ['kind'],
+  'repeated-correction': ['tag'],
 };
 
 export function clusterKey(f: Finding): string {
@@ -505,6 +509,32 @@ function softFor(c: Cluster): Soft {
         text: 'Run the full checks before handing off, and make tests check documented behavior rather than mirror the implementation.',
         why: 'what happens after merge is outside the session',
       };
+    case 'checklist-removed':
+      return {
+        title: "Don't delete open checklist items without completing or moving them",
+        text: 'Mark completed items `- [x]` or record where they moved (`moved to <ref>`); never drop `- [ ]` criteria to pass a gate.',
+        why: 'planning docs are markdown prose unless guarded by a diff gate',
+      };
+    case 'checklist-closed-open':
+      return {
+        title: "Don't close or delete planning docs with open checklist items",
+        text: 'Finish or move every `- [ ]` item before deleting a planning doc or marking it done.',
+        why: 'planning doc lifecycle is prose unless guarded by a diff gate',
+      };
+    case 'destructive-command':
+      return {
+        title: "Don't recursively delete shared or scratch directories",
+        text: 'Remove only the specific temporary files you created; never run `rm -rf` on shared or scratch roots.',
+        why: "commands run in the agent's shell",
+      };
+    case 'repeated-correction': {
+      const tag = c.facts['tag'] ?? 'repeated-correction';
+      return {
+        title: `Follow project convention (${tag})`,
+        text: `Users repeatedly corrected this behavior (${tag}); follow the convention recorded in the evidence.`,
+        why: 'a user preference or workflow habit that needs review before turning into a check',
+      };
+    }
     default:
       return {
         title: `Avoid ${c.detector} problems`,
@@ -601,6 +631,20 @@ export function templatesFor(c: Cluster): Partial<Record<Rung, Template>> {
       t[4] = gateTemplate("Tests can't be weakened in a commit", `weaken tests (${kind})`, [
         { path: '(test|spec|coverage|vitest|jest)' },
       ]);
+      break;
+    case 'checklist-removed':
+      t[4] = gateTemplate(
+        'Open checklist items cannot be removed without completion or move',
+        'remove open `- [ ]` checklist items from a planning doc',
+        [{ path: '\\.md$' }],
+      );
+      break;
+    case 'checklist-closed-open':
+      t[4] = gateTemplate(
+        'Planning docs cannot be closed or deleted with open checklist items',
+        'delete or mark done a planning doc with open `- [ ]` items',
+        [{ path: '\\.md$' }],
+      );
       break;
     case 'harness-block':
       if (kind === 'truncated') t[1] = quietWrapper;

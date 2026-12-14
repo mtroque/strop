@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Command } from 'commander';
 import { InvalidArgumentError } from 'commander';
-import { globMatcher, loadConfig } from '../config.js';
+import { detectConfig, loadConfig } from '../config.js';
 import { readRule } from '../registry/rule.js';
 import { checkDiff } from '../detect/checkdiff.js';
 import { Severity } from '../detect/finding.js';
@@ -92,16 +92,17 @@ export function registerCheck(program: Command): void {
           });
         }
       }
-      const exclude = globMatcher(loadConfig(repo.dir).exclude);
-      const excluded = files.filter((f) => exclude(f.path)).length;
-      files = files.filter((f) => !exclude(f.path));
+      const cfg = loadConfig(repo.dir);
+      const detect = detectConfig(cfg);
+      const excluded = files.filter((f) => detect.exclude(f.path)).length;
+      files = files.filter((f) => !detect.exclude(f.path));
       const contentOf = (path: string): string | undefined =>
         flags.base !== undefined
           ? repo.show(`HEAD:${path}`)
           : flags.worktree === true
             ? readText(join(repo.dir, path))
             : repo.show(`:${path}`);
-      let findings = checkDiff(files, label, contentOf);
+      let findings = checkDiff(files, label, contentOf, detect.isPlanningDoc);
       if (flags.rule !== undefined) {
         const rule = readRule(join(repo.dir, '.strop'), flags.rule);
         if (rule === undefined)

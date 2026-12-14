@@ -1,0 +1,39 @@
+# Hand-labeled repeated-correction evaluation set (HANDOFF.md, M6 guardrails).
+# Kept separate from prompt tuning. Each case has sessions with user turns labeled as true
+# repeated corrections (expectedTag) or false positives / non-corrections (expectedTag: null).
+cases:
+  - name: named-exports
+    expectedTag: named-exports-only
+    isCorrection: true
+    sessions:
+      - id: claude-code:eval-ne-1
+        prior: 'Added a default export `formatDate` in `src/format.ts`.'
+        user: "No, don't use default exports — use named exports instead."
+      - id: claude-code:eval-ne-2
+        prior: 'Created `src/csv.ts` with a default export.'
+        user: 'Stop adding default exports; I said named exports everywhere.'
+      - id: claude-code:eval-ne-3
+        prior: 'Added `src/money.ts` with a default export.'
+        user: 'Why did you write a default export? Named exports only.'
+
+  - name: pnpm-over-npm
+    expectedTag: use-pnpm
+    isCorrection: true
+    sessions:
+      - id: claude-code:eval-pm-1
+        prior: 'Ran `npm install zod` to add the dependency.'
+        user: "Don't run npm install here; use pnpm install instead."
+      - id: claude-code:eval-pm-2
+        prior: 'Ran `npm install yaml`.'
+        user: 'Wrong package manager again — never use npm install, use pnpm.'
+
+  - name: non-correction-chatter
+    expectedTag: null
+    isCorrection: false
+    sessions:
+      - id: claude-code:eval-nc-1
+        prior: 'The build finished with no errors.'
+        user: 'No worries, looks great, ship the billing report.'
+      - id: claude-code:eval-nc-2
+        prior: 'All tests pass for the billing report.'
+        user: 'No problem, looks great, merge the billing report.'

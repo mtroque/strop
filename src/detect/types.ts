@@ -2,6 +2,7 @@ import type { Event, Session } from '../adapters/types.js';
 import type { LinkedCommit } from '../git/link.js';
 import type { Repo } from '../git/repo.js';
 import type { CheckRule } from './checks.js';
+import { isDefaultPlanningDoc } from './checklist.js';
 import type { Finding } from './finding.js';
 
 /** A user-defined error category from strop.config.yaml. */
@@ -25,6 +26,8 @@ export interface DetectConfig {
   fixWindow: number;
   /** Repo paths the diff-based checks skip (config `exclude`). */
   exclude: (path: string) => boolean;
+  /** Repo paths treated as planning docs for checklist detectors (config `detect.checklists`). */
+  isPlanningDoc: (path: string) => boolean;
 }
 
 export const DEFAULT_DETECT_CONFIG: DetectConfig = {
@@ -35,6 +38,7 @@ export const DEFAULT_DETECT_CONFIG: DetectConfig = {
   checks: [],
   fixWindow: 5,
   exclude: () => false,
+  isPlanningDoc: isDefaultPlanningDoc,
 };
 
 /** Git facts about one session: its repo and the commits linked to it. */

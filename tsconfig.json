@@ -25,6 +25,6 @@
     "declaration": false,
     "noEmit": true
   },
-  "include": ["src", "test", "fixtures", "scripts", "*.config.ts"],
+  "include": ["src", "test", "fixtures", "scripts", "plugin", "*.config.ts"],
   "exclude": ["node_modules", "dist", "fixtures/out"]
 }

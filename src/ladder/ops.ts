@@ -28,8 +28,8 @@ export const FileOp = z.discriminatedUnion('op', [
   z.strictObject({
     op: z.literal('settings-hook'),
     path: z.string(),
-    event: z.literal('PreToolUse'),
-    matcher: z.string(),
+    event: z.enum(['PreToolUse', 'SessionEnd']),
+    matcher: z.string().optional(),
     command: z.string(),
   }),
   /** Replaces the block that starts at `marker` (to the next blank line), or appends one. */
@@ -82,8 +82,13 @@ export function render(op: FileOp, current: string | undefined): string {
         hooks?: { type: string; command: string }[];
       }[];
       const present = list.some((m) => (m.hooks ?? []).some((h) => h.command === op.command));
-      if (!present)
-        list.push({ matcher: op.matcher, hooks: [{ type: 'command', command: op.command }] });
+      if (!present) {
+        const entry: { matcher?: string; hooks: { type: string; command: string }[] } = {
+          hooks: [{ type: 'command', command: op.command }],
+        };
+        if (op.matcher !== undefined) entry.matcher = op.matcher;
+        list.push(entry);
+      }
       hooks[op.event] = list;
       json['hooks'] = hooks;
       return JSON.stringify(json, null, 2) + '\n';
